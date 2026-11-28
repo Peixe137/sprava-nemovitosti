@@ -86,6 +86,13 @@ export default async function Terminy({ searchParams }: PageProps<"/terminy">) {
             return (
               <li key={r.id} className={`rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm ${p.radek} ${r.splneno ? "opacity-60" : ""}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <form action={(r.splneno ? znovuOtevrit : splnitTermin).bind(null, r.id)} className="pt-0.5">
+                      <button title={r.splneno ? "Splněno – kliknutím vrátit" : "Označit jako splněné"} aria-label={r.splneno ? "Vrátit mezi otevřené" : "Označit jako splněné"}
+                        className={`flex h-5 w-5 items-center justify-center rounded-md border text-xs leading-none transition ${r.splneno
+                          ? "border-emerald-500 bg-emerald-500 text-white hover:bg-emerald-600"
+                          : "border-slate-300 bg-white text-transparent hover:border-emerald-500 hover:text-emerald-500"}`}>✓</button>
+                    </form>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`rounded-full px-2 py-0.5 text-xs ${p.stitek}`}>{p.text}</span>
@@ -96,11 +103,9 @@ export default async function Terminy({ searchParams }: PageProps<"/terminy">) {
                     {r.popis && <div className="mt-1 whitespace-pre-line text-xs text-slate-600">{r.popis}</div>}
                     {(prilohy.get(r.id)?.length ?? 0) > 0 && uprav !== r.id && <div className="mt-2"><Prilohy seznam={prilohy.get(r.id)!} org={org} tabulka="termin" zaznamId={r.id} cesta={cestaZpet} nahravat={false} /></div>}
                   </div>
+                  </div>
                   <div className="flex items-center gap-3 whitespace-nowrap">
                     <span className={pozde ? "font-semibold text-red-700" : "text-slate-600"}>{r.splneno ? `splněno ${datum(r.splneno_dne)}` : `${pozde ? "po termínu · " : ""}${datum(r.datum)}`}</span>
-                    {r.splneno
-                      ? <form action={znovuOtevrit.bind(null, r.id)}><button className="text-xs text-slate-500 hover:underline">vrátit</button></form>
-                      : <form action={splnitTermin.bind(null, r.id)}><button className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs text-emerald-800 hover:bg-emerald-100">✓ Splněno</button></form>}
                     <Link href={odkaz({ uprav: r.id })} className="text-xs text-blue-700 hover:underline">{(prilohy.get(r.id)?.length ?? 0) ? `📎 ${prilohy.get(r.id)!.length} · ` : ""}upravit / přílohy</Link>
                   </div>
                 </div>

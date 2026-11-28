@@ -7,7 +7,7 @@ export type RadekVyuctovani = { sluzba: string; nazev: string; naklad: number; z
 
 import { RADKY } from "@/lib/vyuctovani-radky";
 export { RADKY };
-const RADEK_SLUZBY = (s: string) => (s in RADKY ? s : "sluzby");
+const RADEK_SLUZBY = (s: string) => (s === "suv" || s === "stocne" ? "voda" : s in RADKY ? s : "sluzby");
 const ZALOHA: Record<string, string> = { zaloha_voda: "voda", zaloha_tuv: "tuv", zaloha_teplo: "teplo", zaloha_elektrina: "elektrina", zaloha_plyn: "plyn", zaloha_sluzby: "sluzby" };
 
 const den = (d: string) => Math.round(Date.parse(d + "T12:00:00Z") / 864e5);
@@ -95,11 +95,11 @@ export async function vypocitatVyuctovani(supabase: Db, smlouvaId: string, od: s
     const r = radek(RADEK_SLUZBY(n.sluzba_vyuctovani));
     if (n.nemovitost_id === jed.id || !budova) {
       r.naklad += cast; r.klic = r.klic === "pevny" ? "pevny" : r.klic;
-      poznamky.set(r.sluzba, [...(poznamky.get(r.sluzba) ?? []), `${SLUZBY[n.sluzba_vyuctovani]}: přímo jednotky ${fmt(cast)} Kč`]);
+      poznamky.set(r.sluzba, [...(poznamky.get(r.sluzba) ?? []), `${SLUZBY[n.sluzba_vyuctovani] ?? n.sluzba_vyuctovani}: přímo jednotky ${fmt(cast)} Kč`]);
     } else {
       const p = podilBudovy(n.sluzba_vyuctovani);
       r.naklad += cast * (p.podil ?? 0); r.klic = p.klic; r.podil = p.podil;
-      poznamky.set(r.sluzba, [...(poznamky.get(r.sluzba) ?? []), `${SLUZBY[n.sluzba_vyuctovani]}: budova ${fmt(cast)} Kč × ${p.podil != null ? fmt(p.podil * 100) + " %" : "?"} (${p.text})`]);
+      poznamky.set(r.sluzba, [...(poznamky.get(r.sluzba) ?? []), `${SLUZBY[n.sluzba_vyuctovani] ?? n.sluzba_vyuctovani}: budova ${fmt(cast)} Kč × ${p.podil != null ? fmt(p.podil * 100) + " %" : "?"} (${p.text})`]);
     }
   }
   for (const r of radky.values()) { r.naklad = zaokr(r.naklad); r.poznamka = [...new Set(poznamky.get(r.sluzba) ?? [])].join("; "); }

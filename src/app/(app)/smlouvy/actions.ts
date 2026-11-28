@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
+import { kodPolozky } from "@/lib/ciselnik";
 import { lvAJednotka, cisloSmlouvy } from "@/lib/jednotka";
 import { mojeRole, navrhnoutSmazani, NAVRZENO } from "@/lib/role";
 
@@ -25,8 +26,10 @@ async function ulozitNovouSmlouvu(f: FormData) {
   if (!/^\d{1,10}$/.test(vs)) chyba("Variabilní symbol musí mít 1–10 číslic.");
   const { count: obsazeny } = await supabase.from("najemni_smlouva").select("id", { count: "exact", head: true }).eq("variabilni_symbol", vs);
   if (obsazeny) chyba(`VS ${vs} už má jiná smlouva – platby by se nedaly spárovat. Zvolte jiný.`);
-  const polozkyForm = f.getAll("p_druh").map((druh, i) => ({
-    druh: String(druh), popis: String(f.getAll("p_popis")[i] ?? "").trim() || null,
+  const noveDruhy = f.getAll("p_druh_nova").map(String);
+  const druhyForm = await Promise.all(f.getAll("p_druh").map((d, i) => kodPolozky(supabase, "predpis", String(d), noveDruhy[i] ?? null)));
+  const polozkyForm = druhyForm.map((druh, i) => ({
+    druh: druh ?? "jine", popis: String(f.getAll("p_popis")[i] ?? "").trim() || null,
     castka: Number(String(f.getAll("p_castka")[i] ?? "").replace(/\s/g, "").replace(",", ".")) || 0,
     perioda: String(f.getAll("p_perioda")[i] ?? "mesicne"),
   })).filter((p) => p.castka > 0);
@@ -34,14 +37,19 @@ async function ulozitNovouSmlouvu(f: FormData) {
   const zacatek = t(f, "datum_od"), konecNajmu = t(f, "datum_do");
   if (!zacatek) chyba("Vyplňte datum Nájem od.");
   if (konecNajmu && konecNajmu < zacatek!) chyba("Datum „Nájem do“ je dřív než „Nájem od“. Opravte ho, nebo nechte prázdné pro dobu neurčitou.");
-  if (!t(f, "jmeno") && !t(f, "prijmeni") && !t(f, "nazev_firmy")) chyba("Vyplňte jméno a příjmení nájemníka nebo název firmy.");
+  const vybranaOsoba = t(f, "osoba_id");
+  if (!vybranaOsoba && !t(f, "jmeno") && !t(f, "prijmeni") && !t(f, "nazev_firmy")) chyba("Vyberte nájemníka z Adresáře, nebo vyplňte jméno a příjmení či název firmy.");
 
-  const { data: osoba, error: e1 } = await supabase.from("osoba").insert({
-    druh: t(f, "nazev_firmy") ? "PO" : "FO", jmeno: t(f, "jmeno"), prijmeni: t(f, "prijmeni"), nazev_firmy: t(f, "nazev_firmy"),
-    ico: t(f, "ico"), dic: t(f, "dic"), adresa: t(f, "adresa"), email: t(f, "email"), telefon: t(f, "telefon"),
-    preferovany_kanal: t(f, "preferovany_kanal") ?? "sms",
-  }).select("id").single();
-  if (e1) chyba("Nájemník: " + e1.message);
+  let osobaId = vybranaOsoba;
+  if (!osobaId) {
+    const { data: nova, error: e1 } = await supabase.from("osoba").insert({
+      druh: t(f, "nazev_firmy") ? "PO" : "FO", jmeno: t(f, "jmeno"), prijmeni: t(f, "prijmeni"), nazev_firmy: t(f, "nazev_firmy"),
+      ico: t(f, "ico"), dic: t(f, "dic"), adresa: t(f, "adresa"), email: t(f, "email"), telefon: t(f, "telefon"),
+      preferovany_kanal: t(f, "preferovany_kanal") ?? "sms",
+    }).select("id").single();
+    if (e1) chyba("Nájemník: " + e1.message);
+    osobaId = nova!.id;
+  }
 
   const datumOd = t(f, "datum_od")!;
   const j = await lvAJednotka(supabase, nemId);
@@ -49,14 +57,14 @@ async function ulozitNovouSmlouvu(f: FormData) {
     nemovitost_id: t(f, "nemovitost_id"), pronajimatel_id: t(f, "pronajimatel_id"),
     cislo_smlouvy: t(f, "cislo_smlouvy") ?? (j ? cisloSmlouvy(datumOd, j.lv, j.kod) : null), variabilni_symbol: vs,
     datum_od: datumOd, datum_do: t(f, "datum_do"), den_splatnosti: n(f, "den_splatnosti") ?? 15,
-    kauce_castka: n(f, "kauce_castka") ?? 0, poznamka: t(f, "poznamka"),
+    kauce_castka: n(f, "kauce_castka") ?? 0, poznamka: t(f, "poznamka"), auto_prolongace: f.get("auto_prolongace") === "on",
   }).select("id").single();
   if (e2) {
-    await supabase.from("osoba").delete().eq("id", osoba!.id); // nenechávat osiřelého nájemníka
+    if (!vybranaOsoba) await supabase.from("osoba").delete().eq("id", osobaId!); // nenechávat osiřelého nájemníka
     chyba("Smlouvu se nepodařilo uložit: " + e2.message);
   }
 
-  await supabase.from("najemni_smlouva_osoba").insert({ smlouva_id: s!.id, osoba_id: osoba!.id, role: "najemce" });
+  await supabase.from("najemni_smlouva_osoba").insert({ smlouva_id: s!.id, osoba_id: osobaId!, role: "najemce" });
 
   const od = datumOd.slice(0, 8) + "01";
   const polozky = polozkyForm.map((p) => ({ ...p, smlouva_id: s!.id, platnost_od: od }));
@@ -105,7 +113,7 @@ export async function pridatPolozku(smlouvaId: string, f: FormData) {
   const supabase = await supabaseServer();
   const od = (t(f, "platnost_od") ?? new Date().toISOString().slice(0, 10)).slice(0, 8) + "01";
   const { error } = await supabase.from("predpis_polozka").insert({
-    smlouva_id: smlouvaId, druh: t(f, "druh") ?? "jine", popis: t(f, "popis"), castka: n(f, "castka") ?? 0,
+    smlouva_id: smlouvaId, druh: (await kodPolozky(supabase, "predpis", t(f, "druh"), t(f, "druh_nova"))) ?? "jine", popis: t(f, "popis"), castka: n(f, "castka") ?? 0,
     perioda: t(f, "perioda") ?? "mesicne", platnost_od: od,
   });
   if (error) zpet(smlouvaId, error.message);
@@ -168,7 +176,7 @@ export async function upravitPodminky(smlouvaId: string, f: FormData) {
   const { data: obsazeny } = await supabase.from("najemni_smlouva").select("id").eq("variabilni_symbol", vs).neq("id", smlouvaId).limit(1);
   if (obsazeny?.length) zpet(smlouvaId, `Variabilní symbol ${vs} už má jiná smlouva.`);
   const { error } = await supabase.from("najemni_smlouva").update({
-    variabilni_symbol: vs, datum_od: od, datum_do: doo, den_splatnosti: den, splatnost_predem: f.get("splatnost_predem") === "on", kauce_castka: n(f, "kauce_castka"),
+    variabilni_symbol: vs, auto_prolongace: f.get("auto_prolongace") === "on", datum_od: od, datum_do: doo, den_splatnosti: den, splatnost_predem: f.get("splatnost_predem") === "on", kauce_castka: n(f, "kauce_castka"),
   }).eq("id", smlouvaId);
   if (error) zpet(smlouvaId, error.message);
   zpet(smlouvaId, await prepocitat(supabase, smlouvaId));

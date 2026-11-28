@@ -1,3 +1,4 @@
+import { AdresaPole } from "@/components/AdresaPole";
 import { STITKY_OSOB } from "@/lib/format";
 import { StitkyVyber } from "@/components/StitkyVyber";
 import { Odeslat } from "@/components/Odeslat";
@@ -34,7 +35,7 @@ export function FormularOsoby({ akce, v, tlacitko = "Uložit", stitky = [] }: { 
         <label className="block"><span className="stitek">WhatsApp</span><input name="whatsapp" defaultValue={h(v, "whatsapp")} className="pole" /></label>
         <label className="block"><span className="stitek">Web</span><input name="web" defaultValue={h(v, "web")} placeholder="https://…" className="pole" /></label>
       </div>
-      <label className="block"><span className="stitek">Adresa / sídlo</span><input name="adresa" defaultValue={h(v, "adresa")} className="pole" /></label>
+      <AdresaPole vychozi={h(v, "adresa")} />
       <label className="block"><span className="stitek">Poznámka (co dělá, ceny, hodnocení…)</span><textarea name="poznamka" rows={2} defaultValue={h(v, "poznamka")} className="pole" /></label>
       <Odeslat>{tlacitko}</Odeslat>
     </form>

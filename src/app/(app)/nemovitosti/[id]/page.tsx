@@ -4,6 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { STAVY_NEMOVITOSTI, VYUZITI, korun, datum, DUVODY_ARCHIVACE, OMEZENI } from "@/lib/format";
 import { budouciNajem, denPred, pronajateIds } from "@/lib/obsazenost";
 import { Chyba, Nadpis } from "@/components/Chyba";
+import { stitkyNemovitosti, StitkyStavu } from "@/lib/stavNemovitosti";
 import { pridatKatastralniPolozku, smazatKatastralniPolozku, upravitKatastralniPolozku, pridatOmezeni, smazatOmezeni } from "../actions";
 import { Odeslat } from "@/components/Odeslat";
 import { DiskSoubory } from "@/components/DiskSoubory";
@@ -116,6 +117,11 @@ export default async function DetailNemovitosti({ params, searchParams }: PagePr
         </a>
       )}
       <Nadpis titulek={x.nazev}
+        stitky={<StitkyStavu velke stitky={jedn.length
+          ? [...(jedn.length ? [{ klic: "jednotky", text: `${jedn.filter((j) => pronajato.has(j.id)).length} z ${jedn.length} jednotek pronajato`,
+              barva: jedn.every((j) => pronajato.has(j.id)) ? "bg-emerald-100 text-emerald-800 ring-emerald-200" : "bg-amber-100 text-amber-800 ring-amber-200" }] : []),
+             ...stitkyNemovitosti({ ...x, vyuziti: null }, smlouvy.data ?? [])]
+          : stitkyNemovitosti(x, smlouvy.data ?? [])} />}
         podtitulek={x.nadrazena ? `Součást: ${x.nadrazena.nazev}` : undefined}
         akce={<div className="flex flex-wrap gap-2">
           {disk ? <a href={disk} target="_blank" rel="noopener" className="tlacitko-svetle">Otevřít složku na Disku ↗</a>

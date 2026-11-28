@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
+import { kodPolozky } from "@/lib/ciselnik";
 import { mojeRole, navrhnoutSmazani, NAVRZENO } from "@/lib/role";
 
 const t = (f: FormData, k: string) => { const v = String(f.get(k) ?? "").trim(); return v === "" ? null : v; };
@@ -30,7 +31,7 @@ export async function pridatNaklad(f: FormData) {
   const { error } = await supabase.from("naklad").insert({
     nemovitost_id: t(f, "nemovitost_id"), kategorie: t(f, "kategorie"), datum: t(f, "datum"),
     castka_bez_dph: zaklad, dph, dodavatel_id: dodavatel,
-    sluzba_vyuctovani: t(f, "sluzba_vyuctovani"), poznamka: t(f, "poznamka"),
+    sluzba_vyuctovani: await kodPolozky(supabase, "sluzba", t(f, "sluzba_vyuctovani"), t(f, "sluzba_vyuctovani_nova")), poznamka: t(f, "poznamka"),
   });
   if (error) redirect(`/finance/naklady?chyba=${encodeURIComponent(error.message)}`);
   revalidatePath("/finance");

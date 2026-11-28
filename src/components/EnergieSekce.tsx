@@ -4,7 +4,9 @@ import { Odeslat } from "@/components/Odeslat";
 import { OdecetFormular } from "@/components/OdecetFormular";
 import { organizace } from "@/components/Prilohy";
 import { Castka } from "@/components/Castka";
-import { KOMODITY, DRUHY_MERIDEL, JEDNOTKY_MERIDEL, UCEL_MERIDLA, datum, cislo } from "@/lib/format";
+import { VyberCiselnik } from "@/components/VyberCiselnik";
+import { nactiCiselnik } from "@/lib/ciselnik";
+import { DRUHY_MERIDEL, JEDNOTKY_MERIDEL, UCEL_MERIDLA, datum, cislo } from "@/lib/format";
 import { pridatOdberneMisto, ukoncitOdberneMisto, pridatMeridlo } from "@/app/(app)/meridla/actions";
 
 type M = { id: string; nemovitost_id: string; druh: string; ucel: string; vyrobni_cislo: string | null; umisteni: string | null; jednotka: string | null; cejch_do: string | null; aktivni: boolean };
@@ -14,11 +16,12 @@ type O = { meridlo_id: string; datum: string; stav: number };
 export async function EnergieSekce({ nemovitostId, jednotky }: { nemovitostId: string; jednotky: { id: string; nazev: string }[] }) {
   const supabase = await supabaseServer();
   const idsVse = [nemovitostId, ...jednotky.map((j) => j.id)];
-  const [om, mer, dod, org] = await Promise.all([
+  const [om, mer, dod, org, KOMODITY] = await Promise.all([
     supabase.from("odberne_misto").select("id, komodita, ean_eic, zaloha_mesicne, na_koho, platnost_od, platnost_do, poznamka, dodavatel:dodavatel_id(nazev_firmy, prijmeni)").eq("nemovitost_id", nemovitostId).order("komodita"),
     supabase.from("meridlo").select("id, nemovitost_id, druh, ucel, vyrobni_cislo, umisteni, jednotka, cejch_do, aktivni").in("nemovitost_id", idsVse).order("druh"),
-    supabase.from("osoba").select("id, nazev_firmy, prijmeni, jmeno").eq("je_dodavatel", true).order("nazev_firmy"),
+    supabase.from("osoba").select("id, nazev_firmy, prijmeni, jmeno").or('je_dodavatel.eq.true,kategorie.ov.{"Dodavatel energií","Dodavatel služeb"}').order("nazev_firmy"),
     organizace(),
+    nactiCiselnik(supabase, "komodita"),
   ]);
   const meridla = (mer.data ?? []) as M[];
   const { data: odecty } = meridla.length
@@ -67,7 +70,7 @@ export async function EnergieSekce({ nemovitostId, jednotky }: { nemovitostId: s
             const d = o.dodavatel as unknown as { nazev_firmy: string | null; prijmeni: string | null } | null;
             return (
               <tr key={o.id} className={o.platnost_do && o.platnost_do < dnes ? "opacity-50" : ""}>
-                <td>{KOMODITY[o.komodita]}{o.poznamka && <div className="text-xs text-slate-500">{o.poznamka}</div>}</td>
+                <td>{KOMODITY[o.komodita] ?? o.komodita}{o.poznamka && <div className="text-xs text-slate-500">{o.poznamka}</div>}</td>
                 <td className="font-mono text-xs">{o.ean_eic ?? "–"}</td>
                 <td>{d?.nazev_firmy ?? d?.prijmeni ?? "–"}</td>
                 <td className="text-right">{o.zaloha_mesicne != null ? <Castka v={o.zaloha_mesicne} /> : "–"}</td>
@@ -81,7 +84,7 @@ export async function EnergieSekce({ nemovitostId, jednotky }: { nemovitostId: s
       <details className="mb-5 rounded-lg border border-slate-200 p-3">
         <summary className="cursor-pointer text-sm font-medium">+ Přidat odběrné místo</summary>
         <form action={pridatOdberneMisto.bind(null, nemovitostId)} className="mt-3 grid gap-3 text-sm sm:grid-cols-4">
-          <label className="block"><span className="stitek">Komodita</span><select name="komodita" className="pole">{Object.entries(KOMODITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className="block"><span className="stitek">Komodita</span><VyberCiselnik name="komodita" moznosti={KOMODITY} /></label>
           <label className="block"><span className="stitek">EAN / EIC</span><input name="ean_eic" className="pole font-mono" /></label>
           <label className="block"><span className="stitek">Dodavatel</span>
             <select name="dodavatel_id" className="pole" defaultValue=""><option value="">–</option>{(dod.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.nazev_firmy ?? `${x.prijmeni ?? ""} ${x.jmeno ?? ""}`}</option>)}</select></label>
@@ -112,7 +115,7 @@ export async function EnergieSekce({ nemovitostId, jednotky }: { nemovitostId: s
           <label className="block"><span className="stitek">Platnost cejchu do</span><input type="date" name="cejch_do" className="pole" /></label>
           <label className="block"><span className="stitek">Jednotka</span><input name="jednotka" placeholder="m³ / kWh / GJ – podle druhu" className="pole" /></label>
           <label className="block"><span className="stitek">Odběrné místo</span>
-            <select name="odberne_misto_id" className="pole" defaultValue=""><option value="">–</option>{(om.data ?? []).map((o) => <option key={o.id} value={o.id}>{KOMODITY[o.komodita]} {o.ean_eic ?? ""}</option>)}</select></label>
+            <select name="odberne_misto_id" className="pole" defaultValue=""><option value="">–</option>{(om.data ?? []).map((o) => <option key={o.id} value={o.id}>{KOMODITY[o.komodita] ?? o.komodita} {o.ean_eic ?? ""}</option>)}</select></label>
           <label className="block"><span className="stitek">Poznámka</span><input name="poznamka" className="pole" /></label>
           <label className="block"><span className="stitek">Počáteční stav (nepovinné)</span><input name="stav" inputMode="decimal" className="pole" /></label>
           <label className="block"><span className="stitek">ke dni</span><input type="date" name="datum_stavu" defaultValue={dnes} className="pole" /></label>

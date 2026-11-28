@@ -5,7 +5,8 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Odeslat } from "@/components/Odeslat";
 import { KATEGORIE_NAKLADU, korun, datum, dnesIso } from "@/lib/format";
-import { SLUZBY } from "@/lib/format";
+import { nactiCiselnik } from "@/lib/ciselnik";
+import { VyberCiselnik } from "@/components/VyberCiselnik";
 import { Chyba, Nadpis } from "@/components/Chyba";
 import { pridatNaklad } from "../actions";
 import { Castka } from "@/components/Castka";
@@ -22,10 +23,11 @@ export default async function Naklady({ searchParams }: PageProps<"/finance/nakl
     .order("datum", { ascending: false });
   if (nemovitost) dotaz = dotaz.eq("nemovitost_id", String(nemovitost));
 
-  const [naklady, nem, dodavatele] = await Promise.all([
+  const [naklady, nem, dodavatele, SLUZBY] = await Promise.all([
     dotaz,
     moznostiNemovitosti(supabase, { vcetneArchivu: true }),
-    supabase.from("osoba").select("id, nazev_firmy, prijmeni, jmeno").eq("je_dodavatel", true).order("nazev_firmy"),
+    supabase.from("osoba").select("id, nazev_firmy, prijmeni, jmeno").or('je_dodavatel.eq.true,kategorie.ov.{"Dodavatel energií","Dodavatel služeb","Řemeslník"}').order("nazev_firmy"),
+    nactiCiselnik(supabase, "sluzba"),
   ]);
   const radky = (naklady.data ?? []) as unknown as {
     id: string; datum: string; kategorie: string; castka_bez_dph: number; dph: number; castka_celkem: number; poznamka: string | null;
@@ -58,7 +60,7 @@ export default async function Naklady({ searchParams }: PageProps<"/finance/nakl
                     <td className="whitespace-nowrap">{datum(r.datum)}</td>
                     <td>{r.nemovitost ? <Link href={`/nemovitosti/${r.nemovitost.id}`} className="odkaz">{r.nemovitost.nazev}</Link> : "–"}</td>
                     <td>{KATEGORIE_NAKLADU[r.kategorie] ?? r.kategorie}
-                      {r.sluzba_vyuctovani && <div className="text-xs text-blue-700">přeúčtovat: {SLUZBY[r.sluzba_vyuctovani]}</div>}</td>
+                      {r.sluzba_vyuctovani && <div className="text-xs text-blue-700">přeúčtovat: {SLUZBY[r.sluzba_vyuctovani] ?? r.sluzba_vyuctovani}</div>}</td>
                     <td>{r.poznamka ?? "–"}{r.dodavatel && <div className="text-xs text-slate-500">{r.dodavatel.nazev_firmy ?? r.dodavatel.prijmeni}</div>}</td>
                     <td className="text-right"><Castka v={r.castka_bez_dph} /></td>
                     <td className="text-right font-medium"><Castka v={r.castka_celkem} /></td>
@@ -109,10 +111,7 @@ export default async function Naklady({ searchParams }: PageProps<"/finance/nakl
             </div>
           </details>
           <label className="block"><span className="stitek">Přeúčtovat nájemníkům ve vyúčtování</span>
-            <select name="sluzba_vyuctovani" className="pole">
-              <option value="">Ne – nese vlastník</option>
-              {Object.entries(SLUZBY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select></label>
+            <VyberCiselnik name="sluzba_vyuctovani" moznosti={SLUZBY} prazdna="Ne – nese vlastník" /></label>
           <Odeslat>Uložit náklad</Odeslat>
         </form>
       </div>

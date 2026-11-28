@@ -2,7 +2,9 @@ import Link from "next/link";
 import { KontrolaObdobi } from "@/components/KontrolaObdobi";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
-import { DRUHY_PREDPISU, STAVY_POHLEDAVKY, PERIODY, datum, mesic } from "@/lib/format";
+import { nactiCiselnik } from "@/lib/ciselnik";
+import { VyberCiselnik } from "@/components/VyberCiselnik";
+import { STAVY_POHLEDAVKY, PERIODY, datum, mesic } from "@/lib/format";
 import { Odeslat } from "@/components/Odeslat";
 import { Chyba, Nadpis } from "@/components/Chyba";
 import { doplnitPredpisy, prepocitatPlatby, zaplaceno, pridatPolozku, ukoncitPolozku, smazatPolozku, pridatKontakt, odebratKontakt, upravitPodminky, vratitKauci } from "../actions";
@@ -12,6 +14,7 @@ export default async function DetailSmlouvy({ params, searchParams }: PageProps<
   const { id } = await params;
   const { chyba } = await searchParams;
   const supabase = await supabaseServer();
+  const DRUHY_PREDPISU = await nactiCiselnik(supabase, "predpis");
   const { data: s } = await supabase.from("najemni_smlouva")
     .select("*, nemovitost(id, nazev), pronajimatel:pronajimatel_id(nazev), najemni_smlouva_osoba(role, funkce, poznamka, osoba(*))")
     .eq("id", id).maybeSingle();
@@ -80,7 +83,7 @@ export default async function DetailSmlouvy({ params, searchParams }: PageProps<
           <section className="karta text-sm">
             <h2 className="mb-3 font-semibold">Podmínky</h2>
             <dl className="space-y-2">
-              <div><dt className="stitek">Období</dt><dd>{datum(s.datum_od)} – {s.datum_do ? datum(s.datum_do) : "doba neurčitá"}</dd></div>
+              <div><dt className="stitek">Období</dt><dd>{datum(s.datum_od)} – {s.datum_do ? datum(s.datum_do) : "doba neurčitá"}{s.auto_prolongace && <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-700">automatická prolongace</span>}</dd></div>
               <div><dt className="stitek">Splatnost</dt><dd>{s.den_splatnosti}. den v měsíci{s.splatnost_predem ? " (předem)" : ""}</dd></div>
               <div><dt className="stitek">Kauce</dt><dd>{Number(s.kauce_castka) > 0 ? (<>
                 <Castka v={s.kauce_castka} />{" "}
@@ -105,6 +108,7 @@ export default async function DetailSmlouvy({ params, searchParams }: PageProps<
                 <KontrolaObdobi />
                 <label className="block"><span className="stitek">Den splatnosti v měsíci</span><input type="number" name="den_splatnosti" min={1} max={31} required defaultValue={s.den_splatnosti} className="pole" /></label>
                 <label className="block"><span className="stitek">Kauce (Kč)</span><input name="kauce_castka" inputMode="decimal" defaultValue={s.kauce_castka ?? ""} className="pole" /></label>
+                <label className="flex items-center gap-2 self-end pb-2"><input type="checkbox" name="auto_prolongace" defaultChecked={s.auto_prolongace} className="h-4 w-4" /> Automatická prolongace (upozornit 2 měsíce před koncem)</label>
                 <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" name="splatnost_predem" defaultChecked={!!s.splatnost_predem} />
                   Platí se předem (splatnost v tom měsíci, za který se platí); jinak až v následujícím měsíci</label>
                 <p className="text-xs text-slate-500 sm:col-span-2">Po uložení se platby přepočítají: nezaplacené dostanou novou splatnost, už zaplacené částky zůstanou.</p>
@@ -140,7 +144,7 @@ export default async function DetailSmlouvy({ params, searchParams }: PageProps<
             <details className="mt-3 border-t border-slate-100 pt-3">
               <summary className="cursor-pointer text-blue-700">+ Přidat položku / změnit nájem</summary>
               <form action={pridatPolozku.bind(null, id)} className="mt-3 grid gap-2 sm:grid-cols-2">
-                <select name="druh" className="pole">{Object.entries(DRUHY_PREDPISU).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+                <VyberCiselnik name="druh" moznosti={DRUHY_PREDPISU} />
                 <input name="popis" placeholder="upřesnění" className="pole" />
                 <input name="castka" required placeholder="Kč" inputMode="decimal" className="pole" />
                 <select name="perioda" className="pole">{Object.entries(PERIODY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>

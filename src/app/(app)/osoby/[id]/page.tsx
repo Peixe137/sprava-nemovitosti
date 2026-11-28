@@ -12,13 +12,29 @@ export default async function Osoba({ params, searchParams }: PageProps<"/osoby/
   const { id } = await params;
   const { chyba } = await searchParams;
   const supabase = await supabaseServer();
-  const [{ data: o }, { data: kontakty }, { data: smlouvy }, { data: naklady }, { data: vsechny }] = await Promise.all([
+  const { data: zaklad } = await supabase.from("osoba").select("firma_id").eq("id", id).maybeSingle();
+  const firmaId = zaklad?.firma_id ?? id;
+  const [{ data: o }, { data: kontaktyVse }, { data: smlouvy }, { data: naklady }, { data: vsechny }] = await Promise.all([
     supabase.from("osoba").select("*").eq("id", id).maybeSingle(),
-    supabase.from("osoba").select("id, jmeno, prijmeni, funkce, telefon, email, poznamka").eq("firma_id", id).order("prijmeni"),
+    supabase.from("osoba").select("id, jmeno, prijmeni, funkce, telefon, email, poznamka").eq("firma_id", firmaId).order("prijmeni"),
     supabase.from("najemni_smlouva_osoba").select("role, funkce, smlouva:smlouva_id(id, variabilni_symbol, stav, datum_od, datum_do, nemovitost(id, nazev))").eq("osoba_id", id),
     supabase.from("naklad").select("id, datum, castka_celkem, kategorie, nemovitost(nazev)").eq("dodavatel_id", id).order("datum", { ascending: false }).limit(10),
     supabase.from("osoba").select("kategorie").neq("kategorie", "{}"),
   ]);
+  // kontakty zapsané u smluv firmy (funkce u smlouvy) – ať jsou vidět všechny na jednom místě
+  const { data: smlFirmy } = await supabase.from("najemni_smlouva_osoba").select("smlouva_id").eq("osoba_id", firmaId);
+  const { data: uSmluv } = (smlFirmy ?? []).length
+    ? await supabase.from("najemni_smlouva_osoba").select("funkce, smlouva:smlouva_id(variabilni_symbol), osoba(id, jmeno, prijmeni, funkce, telefon, email, poznamka, firma_id)")
+        .in("smlouva_id", (smlFirmy ?? []).map((x) => x.smlouva_id)).neq("osoba_id", firmaId)
+    : { data: [] };
+  type K = { id: string; jmeno: string | null; prijmeni: string | null; funkce: string | null; telefon: string | null; email: string | null; poznamka: string | null; vlastni?: boolean };
+  const kontaktyMapa = new Map<string, K>((kontaktyVse ?? []).map((k) => [k.id, { ...k, vlastni: true }]));
+  for (const u of (uSmluv ?? []) as unknown as { funkce: string | null; smlouva: { variabilni_symbol: string } | null; osoba: K | null }[]) {
+    if (u.osoba && !kontaktyMapa.has(u.osoba.id))
+      kontaktyMapa.set(u.osoba.id, { ...u.osoba, funkce: u.funkce ?? u.osoba.funkce, poznamka: [u.osoba.poznamka, u.smlouva && `kontakt u smlouvy VS ${u.smlouva.variabilni_symbol}`].filter(Boolean).join(" · ") });
+  }
+  const kontakty = [...kontaktyMapa.values()].filter((k) => k.id !== id);
+  const { data: firma } = zaklad?.firma_id ? await supabase.from("osoba").select("nazev_firmy, jmeno, prijmeni").eq("id", firmaId).maybeSingle() : { data: null };
   const stitky = Array.from(new Set((vsechny ?? []).flatMap((x) => (x.kategorie as string[]) ?? [])));
   if (!o) notFound();
   const nazev = o.nazev_firmy ?? `${o.jmeno ?? ""} ${o.prijmeni ?? ""}`.trim();
@@ -34,23 +50,24 @@ export default async function Osoba({ params, searchParams }: PageProps<"/osoby/
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-1"><FormularOsoby akce={upravitOsobu.bind(null, id)} v={o} stitky={stitky} /></div>
         <div className="space-y-6 lg:col-span-2">
-          {!o.firma_id && (
+          {o.firma_id && <p className="text-sm">Patří k firmě: <Link href={`/osoby/${o.firma_id}`} className="odkaz">{firma?.nazev_firmy ?? [firma?.jmeno, firma?.prijmeni].filter(Boolean).join(" ") ?? "otevřít firmu"}</Link></p>}
+          {(!o.firma_id || kontakty.length > 0) && (
             <section id="kontakty" className="karta text-sm">
-              <h2 className="mb-3 font-semibold">Kontaktní osoby ({(kontakty ?? []).length})</h2>
-              {(kontakty ?? []).length > 0 && (
+              <h2 className="mb-3 font-semibold">{o.firma_id ? "Další kontaktní osoby firmy" : "Kontaktní osoby"} ({kontakty.length})</h2>
+              {kontakty.length > 0 && (
                 <table className="tabulka mb-4">
                   <thead><tr><th>Jméno</th><th>Funkce</th><th>Telefon</th><th>E-mail</th><th></th></tr></thead>
-                  <tbody>{(kontakty ?? []).map((k) => (
+                  <tbody>{kontakty.map((k) => (
                     <tr key={k.id}>
                       <td><Link href={`/osoby/${k.id}`} className="font-medium hover:underline">{`${k.jmeno ?? ""} ${k.prijmeni ?? ""}`.trim()}</Link>{k.poznamka && <div className="text-xs text-slate-500">{k.poznamka}</div>}</td>
                       <td>{k.funkce ?? "–"}</td>
                       <td className="whitespace-nowrap">{k.telefon ? <a href={`tel:${k.telefon.replace(/\s/g, "")}`} className="odkaz">{k.telefon}</a> : "–"}</td>
                       <td>{k.email ? <a href={`mailto:${k.email}`} className="odkaz">{k.email}</a> : "–"}</td>
-                      <td className="text-right"><form action={smazatOsobu.bind(null, k.id, `/osoby/${id}`)}><button className="text-xs text-slate-400 hover:text-red-700">odebrat</button></form></td>
+                      <td className="text-right">{!o.firma_id && k.vlastni && <form action={smazatOsobu.bind(null, k.id, `/osoby/${id}`)}><button className="text-xs text-slate-400 hover:text-red-700">odebrat</button></form>}</td>
                     </tr>))}
                   </tbody>
                 </table>)}
-              <form action={pridatKontaktFirmy.bind(null, id)} className="grid gap-2 sm:grid-cols-3">
+              {!o.firma_id && <form action={pridatKontaktFirmy.bind(null, id)} className="grid gap-2 sm:grid-cols-3">
                 <input name="jmeno" placeholder="Jméno" className="pole" />
                 <input name="prijmeni" placeholder="Příjmení" className="pole" />
                 <input name="funkce" placeholder="Funkce (vedoucí, účetní, technik…)" className="pole" />
@@ -58,9 +75,8 @@ export default async function Osoba({ params, searchParams }: PageProps<"/osoby/
                 <input name="email" type="email" placeholder="E-mail" className="pole" />
                 <input name="poznamka" placeholder="Co má na starosti" className="pole" />
                 <div className="sm:col-span-3"><Odeslat>+ Přidat kontaktní osobu</Odeslat></div>
-              </form>
+              </form>}
             </section>)}
-          {o.firma_id && <p className="text-sm">Patří k firmě: <Link href={`/osoby/${o.firma_id}`} className="odkaz">otevřít firmu</Link></p>}
           <section className="karta text-sm">
             <h2 className="mb-3 font-semibold">Nájemní smlouvy ({sml.length})</h2>
             {sml.length === 0 ? <p className="text-slate-500">Žádné.</p> : (

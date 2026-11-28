@@ -1,3 +1,4 @@
+import { AdresaPole } from "@/components/AdresaPole";
 import { DRUHY_VLASTNIKA } from "@/lib/format";
 import { Odeslat } from "@/components/Odeslat";
 import { AresTlacitko } from "@/components/AresTlacitko";
@@ -26,7 +27,7 @@ export function FormularVlastnika({ akce, v, tlacitko = "Uložit" }: { akce: (f:
         <label className="block"><span className="stitek">DIČ</span><input name="dic" defaultValue={h(v, "dic")} className="pole" /></label>
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="platce_dph" defaultChecked={!!v?.platce_dph} /> Plátce DPH</label>
       </div>
-      <label className="block"><span className="stitek">Adresa / sídlo</span><input name="adresa" defaultValue={h(v, "adresa")} className="pole" /></label>
+      <AdresaPole vychozi={h(v, "adresa")} />
       <div className="grid grid-cols-2 gap-3">
         <label className="block"><span className="stitek">E-mail</span><input name="email" type="email" defaultValue={h(v, "email")} className="pole" /></label>
         <label className="block"><span className="stitek">Telefon</span><input name="telefon" defaultValue={h(v, "telefon")} className="pole" /></label>

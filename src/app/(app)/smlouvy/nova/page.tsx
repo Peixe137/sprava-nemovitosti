@@ -10,16 +10,28 @@ import { HledatNemovitost } from "@/components/HledatNemovitost";
 import { moznostiNemovitosti } from "@/lib/vyberNemovitosti";
 import { PolozkyPredpisu, type Polozka } from "@/components/PolozkyPredpisu";
 import { lvAJednotka, cisloSmlouvy } from "@/lib/jednotka";
-import { dnesIso } from "@/lib/format";
+import { dnesIso, datum } from "@/lib/format";
+import { nactiCiselnik } from "@/lib/ciselnik";
+import { AdresaPole } from "@/components/AdresaPole";
 
 export default async function NovaSmlouva({ searchParams }: PageProps<"/smlouvy/nova">) {
   const { chyba, nemovitost } = await searchParams;
   const nemId = String(nemovitost ?? "");
   const supabase = await supabaseServer();
-  const [nem, vl] = await Promise.all([
+  const [nem, vl, osoby, druhy, obsazeno] = await Promise.all([
     moznostiNemovitosti(supabase),
     supabase.from("vlastnik").select("id, nazev, zkratka").order("nazev"),
+    supabase.from("osoba").select("id, jmeno, prijmeni, nazev_firmy, ico, telefon, email").is("firma_id", null).order("prijmeni"),
+    nactiCiselnik(supabase, "predpis"),
+    nemId ? supabase.from("najemni_smlouva").select("variabilni_symbol, datum_od, datum_do, najemni_smlouva_osoba(role, osoba(jmeno, prijmeni, nazev_firmy))")
+      .eq("nemovitost_id", nemId).eq("stav", "aktivni").or(`datum_do.is.null,datum_do.gte.${dnesIso()}`) : Promise.resolve({ data: [] }),
   ]);
+  const adresar = (osoby.data ?? []).map((o) => ({
+    id: o.id, nazev: o.nazev_firmy ?? [o.prijmeni, o.jmeno].filter(Boolean).join(" "),
+    popis: [o.nazev_firmy && [o.jmeno, o.prijmeni].filter(Boolean).join(" "), o.ico && `IČO ${o.ico}`, o.telefon, o.email].filter(Boolean).join(" · "),
+  }));
+  type Obsazeno = { variabilni_symbol: string; datum_od: string; datum_do: string | null; najemni_smlouva_osoba: { role: string; osoba: { jmeno: string | null; prijmeni: string | null; nazev_firmy: string | null } | null }[] };
+  const pronajato = (obsazeno.data ?? []) as unknown as Obsazeno[];
 
   // předvyplnění z nemovitosti a z poslední smlouvy na ní
   let vs: string | null = null, jednotka: Awaited<ReturnType<typeof lvAJednotka>> = null;
@@ -48,6 +60,16 @@ export default async function NovaSmlouva({ searchParams }: PageProps<"/smlouvy/
           Nejdřív potřebujete aspoň jednu <Link href="/nemovitosti/nova" className="odkaz">nemovitost</Link> a jednoho <Link href="/vlastnici" className="odkaz">vlastníka</Link>.
         </p>
       )}
+      {pronajato.length > 0 && (
+        <div className="mb-4 max-w-3xl rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <b>Tahle jednotka je už pronajatá:</b>{" "}
+          {pronajato.map((p) => {
+            const o = p.najemni_smlouva_osoba.find((x) => x.role === "najemce")?.osoba;
+            return `${o?.nazev_firmy ?? [o?.jmeno, o?.prijmeni].filter(Boolean).join(" ")} (VS ${p.variabilni_symbol}, od ${datum(p.datum_od)}${p.datum_do ? ` do ${datum(p.datum_do)}` : ", na dobu neurčitou"})`;
+          }).join("; ")}.
+          <div className="mt-1 text-amber-800">Další smlouvu můžete i tak uložit – např. sídlo firmy nebo sdílená kancelář.</div>
+        </div>
+      )}
       <FormularBezZtraty key={nemId} action={pridatSmlouvu} zpet="/smlouvy" className="karta max-w-3xl space-y-5">
         <fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-semibold">Co a kdo pronajímá</legend>
@@ -61,13 +83,16 @@ export default async function NovaSmlouva({ searchParams }: PageProps<"/smlouvy/
 
         <fieldset className="grid gap-3 sm:grid-cols-3">
           <legend className="mb-2 text-sm font-semibold">Nájemník</legend>
+          <label className="block sm:col-span-3"><span className="stitek">Vybrat z Adresáře</span>
+            <HledatNemovitost name="osoba_id" moznosti={adresar} prazdna="– nový nájemník: vyplňte údaje níže –" placeholder="Hledat podle jména, firmy, IČO, telefonu…" />
+            <span className="mt-1 block text-xs text-slate-500">Když nájemníka vyberete, pole níže se nevyplňují. Nový nájemník se po uložení sám zapíše do Adresáře.</span></label>
           <Pole name="jmeno" label="Jméno" />
           <Pole name="prijmeni" label="Příjmení" />
           <Pole name="nazev_firmy" label="nebo název firmy" />
           <Pole name="ico" label="IČO (u firmy / podnikatele)" inputMode="numeric" />
           <div className="self-end"><AresTlacitko mapovani={{ nazev: "nazev_firmy", adresa: "adresa", ico: "ico", dic: "dic" }} /></div>
           <Pole name="dic" label="DIČ" placeholder="CZ…" />
-          <Pole name="adresa" label="Adresa / sídlo" />
+          <AdresaPole />
           <Pole name="email" label="E-mail" type="email" />
           <Pole name="telefon" label="Telefon" placeholder="+420…" />
           <label className="block"><span className="stitek">Upozorňovat přes</span>
@@ -89,12 +114,13 @@ export default async function NovaSmlouva({ searchParams }: PageProps<"/smlouvy/
           <Pole name="datum_od" label="Nájem od" type="date" required />
           <Pole name="datum_do" label="Nájem do (prázdné = neurčito)" type="date" />
           <KontrolaObdobi />
+          <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="auto_prolongace" className="h-4 w-4" /> Automatická prolongace</label>
           <Pole name="kauce_castka" label="Kauce Kč" inputMode="decimal" defaultValue={posledni?.kauce_castka ?? undefined} />
         </fieldset>
 
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">Platby – nájem a zálohy</legend>
-          <PolozkyPredpisu vychozi={posledni?.predpis_polozka ?? []} />
+          <PolozkyPredpisu vychozi={posledni?.predpis_polozka ?? []} druhy={druhy} />
           <p className="mt-2 text-xs text-slate-500">Čtvrtletní, pololetní a roční položky se předepisují v měsíci začátku nájmu a pak po uplynutí periody.</p>
         </fieldset>
 

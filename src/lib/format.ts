@@ -27,7 +27,8 @@ export const DRUHY_VLASTNIKA: Record<string, string> = {
 };
 export const DRUHY_PREDPISU: Record<string, string> = {
   najem: "Nájem", zaloha_voda: "Záloha voda", zaloha_teplo: "Záloha teplo", zaloha_tuv: "Záloha TUV",
-  zaloha_elektrina: "Záloha elektřina", zaloha_plyn: "Záloha plyn", zaloha_sluzby: "Záloha služby",
+  zaloha_elektrina: "Záloha elektřina", zaloha_plyn: "Záloha plyn", zaloha_odpad: "Záloha komunální odpad", zaloha_sluzby: "Záloha služby",
+  pausal_elektrina: "Paušál elektřina", pausal_voda: "Paušál voda", pausal_teplo: "Paušál vytápění", pausal_sluzby: "Paušál služby", internet: "Internet",
   parkovani: "Parkování", fond_oprav_prefakturace: "Fond oprav", jine: "Jiné",
 };
 export const STAVY_POHLEDAVKY: Record<string, string> = {
@@ -80,12 +81,16 @@ export const OPAKOVANI: Record<string, string> = { zadne: "Neopakuje se", mesicn
 
 /** Služby k přeúčtování (u nákladu) a jejich řádky ve vyúčtování. */
 export const SLUZBY: Record<string, string> = {
-  voda: "Voda (vodné a stočné)", tuv: "Teplá voda", teplo: "Teplo (vytápění)", elektrina: "Elektřina (podružné elektroměry)", plyn: "Plyn",
-  elektrina_spol: "Elektřina společných prostor", vytah: "Výtah", uklid: "Úklid", osvetleni: "Osvětlení", odpad: "Odpad", ostatni: "Ostatní služby",
+  voda: "Voda (vodné a stočné)", suv: "SUV – studená voda", stocne: "Stočné", tuv: "TUV – teplá voda", teplo: "Vytápění (teplo)",
+  elektrina: "Elektřina (podružné elektroměry)", plyn: "Plyn", elektrina_spol: "Elektřina společných prostor", vytah: "Výtah", uklid: "Úklid",
+  osvetleni: "Osvětlení", odpad: "Komunální odpad", internet: "Internet", ostatni: "Ostatní služby",
 };
 
 /** Energie a měřidla */
-export const KOMODITY: Record<string, string> = { elektrina: "Elektřina", plyn: "Plyn", voda: "Voda", teplo: "Teplo" };
+export const KOMODITY: Record<string, string> = {
+  elektrina: "Elektřina", plyn: "Plyn", voda: "Voda (SUV)", stocne: "Stočné", tuv: "TUV – teplá voda", teplo: "Vytápění (teplo)",
+  odpad: "Komunální odpad", internet: "Internet",
+};
 export const DRUHY_MERIDEL: Record<string, string> = {
   voda_studena: "Vodoměr – studená", voda_tepla: "Vodoměr – teplá", elektrina: "Elektroměr", plyn: "Plynoměr", teplo: "Měřič tepla", rtn: "Rozúčtovač topení",
 };
@@ -94,7 +99,7 @@ export const UCEL_MERIDLA: Record<string, string> = { jednotka: "Jednotka", hlav
 export const DRUHY_ODECTU: Record<string, string> = { pocatecni: "Počáteční (převzetí)", pravidelny: "Pravidelný", konecny: "Konečný (předání)", vymena: "Výměna měřidla" };
 /** Která měřidla patří ke službě ve vyúčtování (rozúčtování podle spotřeby). */
 export const MERIDLA_SLUZBY: Record<string, string[]> = {
-  voda: ["voda_studena", "voda_tepla"], tuv: ["voda_tepla"], teplo: ["teplo", "rtn"], elektrina: ["elektrina"], plyn: ["plyn"],
+  voda: ["voda_studena", "voda_tepla"], suv: ["voda_studena", "voda_tepla"], stocne: ["voda_studena", "voda_tepla"], tuv: ["voda_tepla"], teplo: ["teplo", "rtn"], elektrina: ["elektrina"], plyn: ["plyn"],
 };
 export const cislo = (v: number | string | null | undefined, des = 3) =>
   v == null || v === "" ? "–" : Number(v).toLocaleString("cs-CZ", { maximumFractionDigits: des });

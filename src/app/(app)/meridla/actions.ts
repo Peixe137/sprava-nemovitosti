@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
+import { kodPolozky } from "@/lib/ciselnik";
 
 const t = (f: FormData, k: string) => { const v = String(f.get(k) ?? "").trim(); return v === "" ? null : v; };
 const n = (f: FormData, k: string) => { const v = t(f, k); return v == null ? null : Number(v.replace(/\s/g, "").replace(",", ".")); };
@@ -10,7 +11,7 @@ const zpet = (kam: string, chyba?: string): never => { revalidatePath(kam.split(
 export async function pridatOdberneMisto(nemovitostId: string, f: FormData) {
   const supabase = await supabaseServer();
   const { error } = await supabase.from("odberne_misto").insert({
-    nemovitost_id: nemovitostId, komodita: t(f, "komodita") ?? "elektrina", ean_eic: t(f, "ean_eic"), dodavatel_id: t(f, "dodavatel_id"),
+    nemovitost_id: nemovitostId, komodita: (await kodPolozky(supabase, "komodita", t(f, "komodita"), t(f, "komodita_nova"))) ?? "elektrina", ean_eic: t(f, "ean_eic"), dodavatel_id: t(f, "dodavatel_id"),
     zaloha_mesicne: n(f, "zaloha_mesicne"), na_koho: t(f, "na_koho") ?? "vlastnik", platnost_od: t(f, "platnost_od"), poznamka: t(f, "poznamka"),
   });
   zpet(`/nemovitosti/${nemovitostId}#energie`, error?.message);

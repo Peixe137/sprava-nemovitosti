@@ -19,7 +19,7 @@ export default async function FinancePrehled({ searchParams }: PageProps<"/finan
   const nemId = typeof sp.nemovitost === "string" ? sp.nemovitost : "";
 
   const supabase = await supabaseServer();
-  const [pohl, nakl, ost, rez, dluh, smlouvy, podrizene, moznosti, kauce] = await Promise.all([
+  const [pohl, nakl, ost, rez, dluh, smlouvy, podrizene, moznosti, kauce, zalohyDb] = await Promise.all([
     supabase.from("pohledavka").select("obdobi, castka, uhrazeno, smlouva_id").eq("druh", "mesicni"),
     supabase.from("naklad").select("datum, kategorie, castka_celkem, nemovitost_id"),
     supabase.from("prijem_ostatni").select("datum, castka, nemovitost_id"),
@@ -29,6 +29,7 @@ export default async function FinancePrehled({ searchParams }: PageProps<"/finan
     nemId ? supabase.from("nemovitost").select("id").eq("nadrazena_id", nemId) : Promise.resolve({ data: [] as { id: string }[] }),
     moznostiNemovitosti(supabase, { vcetneArchivu: true }),
     supabase.from("pohledavka").select("uhrazeno, smlouva_id, najemni_smlouva(kauce_vracena_dne)").eq("druh", "kauce"),
+    supabase.from("pohledavka_polozka").select("druh, castka, pohledavka!inner(obdobi, castka, uhrazeno, smlouva_id, druh)").like("druh", "zaloha_%").eq("pohledavka.druh", "mesicni"),
   ]);
 
   // výběr nemovitosti: budova včetně svých jednotek
@@ -81,6 +82,14 @@ export default async function FinancePrehled({ searchParams }: PageProps<"/finan
   const prijmy = vybrano + ostatni;
   const kauceCelkem = (kauce.data ?? []).filter((k) => patri(nemSmlouvy.get(k.smlouva_id)) && !(k.najemni_smlouva as unknown as { kauce_vracena_dne: string | null } | null)?.kauce_vracena_dne)
     .reduce((a, k) => a + Number(k.uhrazeno), 0);
+  // zálohy k vyúčtování (bez paušálů): zaplacený podíl položky v rámci platby
+  let zalohyPredepsano = 0, zalohyZaplaceno = 0;
+  for (const z of (zalohyDb.data ?? []) as unknown as { castka: number; pohledavka: { obdobi: string; castka: number; uhrazeno: number; smlouva_id: string } }[]) {
+    const h = z.pohledavka;
+    if (!h || !patri(nemSmlouvy.get(h.smlouva_id)) || h.obdobi < od || h.obdobi > doo) continue;
+    zalohyPredepsano += Number(z.castka);
+    zalohyZaplaceno += Number(h.castka) ? Number(z.castka) * Math.min(1, Number(h.uhrazeno) / Number(h.castka)) : 0;
+  }
   const dluhCelkem = (dluh.data ?? []).filter((d) => patri(nemSmlouvy.get(d.smlouva_id))).reduce((a, d) => a + Number(d.dluh), 0);
   const maxSloupec = Math.max(1, ...sloupce.map((x) => Math.max(x.vybrano + x.ostatni, x.naklady, x.predepsano)));
   const strukturaRazena = [...struktura.entries()].sort((a, b) => b[1] - a[1]);
@@ -96,6 +105,7 @@ export default async function FinancePrehled({ searchParams }: PageProps<"/finan
     { text: "Dluží celkem", hodnota: korun(dluhCelkem), pozn: "po splatnosti, všechna léta", href: "/finance/dluznici",
       tridy: dluhCelkem > 0 ? "dlazdice-oranzova" : "dlazdice-zelena", cislo: dluhCelkem > 0 ? "text-amber-700" : "plus" },
     { text: "Složené kauce", hodnota: korun(kauceCelkem), pozn: "drží se u nás, k vrácení", href: "/finance/kauce", tridy: "dlazdice-zelena", cislo: "" },
+    { text: "Zálohy k vyúčtování", hodnota: korun(zalohyZaplaceno), pozn: `zaplacené zálohy na služby (z předepsaných ${korun(zalohyPredepsano)}), bez paušálů`, href: "/finance/vyuctovani", tridy: "dlazdice-modra", cislo: "" },
   ];
   const BARVY = ["bg-blue-500", "bg-violet-500", "bg-amber-500", "bg-rose-500", "bg-emerald-500", "bg-cyan-500", "bg-fuchsia-500", "bg-lime-500"];
   const roky = Array.from({ length: Math.max(posledniRok, ted) - prvniRok + 1 }, (_, i) => Math.max(posledniRok, ted) - i);
@@ -107,6 +117,9 @@ export default async function FinancePrehled({ searchParams }: PageProps<"/finan
     return p.toString();
   };
   let kumul = 0;
+  const prubeh = sloupce.reduce<number[]>((a, x) => [...a, (a.at(-1) ?? 0) + x.vybrano + x.ostatni - x.naklady], []);
+  const prubehMin = Math.min(0, ...prubeh), prubehMax = Math.max(0, ...prubeh);
+  const yPrubeh = (k: number) => 95 - ((k - prubehMin) / (prubehMax - prubehMin || 1)) * 90;
 
   return (
     <>
@@ -137,7 +150,7 @@ export default async function FinancePrehled({ searchParams }: PageProps<"/finan
         </div>
       </div>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="mb-6 grid gap-4 sm:grid-cols-3 xl:grid-cols-6">
         {dlazdice.map((d) => {
           const obsah = (<>
             <div className="stitek">{d.text}</div>
@@ -156,14 +169,22 @@ export default async function FinancePrehled({ searchParams }: PageProps<"/finan
               <span className="flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-emerald-500" />Příjmy</span>
               <span className="flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-rose-400" />Náklady</span>
               <span className="flex items-center gap-1"><i className="inline-block h-0.5 w-3 bg-blue-500" />Předepsáno</span>
+              <span className="flex items-center gap-1"><i className="inline-block h-0.5 w-3 rounded bg-violet-600" />Průběh – kumulativní výsledek</span>
             </div>
           </div>
           <div className="overflow-x-auto">
-            <div className="flex h-60 items-end gap-2" style={{ minWidth: sloupce.length > 16 ? sloupce.length * 44 : undefined }}>
-              {sloupce.map((x) => {
+            <div className="relative flex h-60 items-start gap-2" style={{ minWidth: sloupce.length > 16 ? sloupce.length * 44 : undefined }}>
+              {prubeh.length > 1 && (
+                <svg className="pointer-events-none absolute inset-x-0 top-0 h-48 w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+                  {prubehMin < 0 && prubehMax > 0 && <line x1="0" x2="100" y1={yPrubeh(0)} y2={yPrubeh(0)} stroke="#c4b5fd" strokeDasharray="2 2" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+                  <polyline fill="none" stroke="#7c3aed" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"
+                    points={prubeh.map((k, i) => `${((i + 0.5) / prubeh.length) * 100},${yPrubeh(k)}`).join(" ")} />
+                </svg>
+              )}
+              {sloupce.map((x, i) => {
                 const pr = x.vybrano + x.ostatni, vys = pr - x.naklady;
                 return (
-                  <div key={x.klic} className="flex flex-1 flex-col items-center gap-1" title={`${x.popis}: příjmy ${korun(pr)}, náklady ${korun(x.naklady)}, předepsáno ${korun(x.predepsano)}`}>
+                  <div key={x.klic} className="flex flex-1 flex-col items-center gap-1" title={`${x.popis}: příjmy ${korun(pr)}, náklady ${korun(x.naklady)}, předepsáno ${korun(x.predepsano)}, kumulativně ${korun(prubeh[i])}`}>
                     <div className="relative flex h-48 w-full items-end justify-center gap-0.5">
                       <div className="w-1/3 rounded-t bg-emerald-500" style={{ height: `${(pr / maxSloupec) * 100}%` }} />
                       <div className="w-1/3 rounded-t bg-rose-400" style={{ height: `${(x.naklady / maxSloupec) * 100}%` }} />
