@@ -179,7 +179,7 @@ export default async function DetailSmlouvy({ params, searchParams }: PageProps<
               })}</tbody>
             </table>
           )}
-          <p className="mt-3 text-xs text-slate-500">Platby se zatím zapisují ručně. Po napojení Fio banky se budou párovat automaticky podle variabilního symbolu.</p>
+          <p className="mt-3 text-xs text-slate-500">Platby se zatím zapisují ručně. Po připojení banky nebo po nahrání bankovního výpisu (Finance → Platby) se budou zapisovat a párovat automaticky podle variabilního symbolu.</p>
         </section>
 
         <section className="karta text-sm">

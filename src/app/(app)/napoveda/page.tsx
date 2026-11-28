@@ -56,7 +56,7 @@ const KAPITOLY: Kapitola[] = [
   { id: "finance", nadpis: "Finance", odkaz: "/finance", body: [
     ["Přehled", "Příjmy a náklady po měsících a struktura nákladů."],
     ["Dlužníci", "Kdo dluží a jak dlouho (0–30, 31–60, 61–90, 90+ dní)."],
-    ["Platby", "Pohyby z bankovního účtu. Po napojení Fio se párují automaticky podle VS."],
+    ["Platby", "Pohyby z bankovního účtu. Po připojení banky nebo nahrání výpisu se zapisují a párují automaticky podle VS."],
     ["Náklady", "Náklad k nemovitosti; u plátců DPH se rozpočítá základ a daň."],
   ] },
 ];
