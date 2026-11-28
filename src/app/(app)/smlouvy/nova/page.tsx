@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { KontrolaObdobi } from "@/components/KontrolaObdobi";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Odeslat } from "@/components/Odeslat";
 import { Chyba, Nadpis } from "@/components/Chyba";
@@ -86,6 +87,7 @@ export default async function NovaSmlouva({ searchParams }: PageProps<"/smlouvy/
           <Pole name="den_splatnosti" label="Splatnost (den v měsíci)" type="number" min={1} max={31} defaultValue={posledni?.den_splatnosti ?? 15} />
           <Pole name="datum_od" label="Nájem od" type="date" required />
           <Pole name="datum_do" label="Nájem do (prázdné = neurčito)" type="date" />
+          <KontrolaObdobi />
           <Pole name="kauce_castka" label="Kauce Kč" inputMode="decimal" defaultValue={posledni?.kauce_castka ?? undefined} />
         </fieldset>
 

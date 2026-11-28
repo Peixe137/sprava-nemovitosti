@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { KontrolaObdobi } from "@/components/KontrolaObdobi";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { DRUHY_PREDPISU, STAVY_POHLEDAVKY, PERIODY, datum, mesic } from "@/lib/format";
@@ -101,6 +102,7 @@ export default async function DetailSmlouvy({ params, searchParams }: PageProps<
                   <input name="variabilni_symbol" required inputMode="numeric" pattern="[0-9 ]{1,13}" defaultValue={s.variabilni_symbol} className="pole font-mono" /></label>
                 <label className="block"><span className="stitek">Začátek</span><input type="date" name="datum_od" required defaultValue={s.datum_od} className="pole" /></label>
                 <label className="block"><span className="stitek">Konec (prázdné = neurčito)</span><input type="date" name="datum_do" defaultValue={s.datum_do ?? ""} className="pole" /></label>
+                <KontrolaObdobi />
                 <label className="block"><span className="stitek">Den splatnosti v měsíci</span><input type="number" name="den_splatnosti" min={1} max={31} required defaultValue={s.den_splatnosti} className="pole" /></label>
                 <label className="block"><span className="stitek">Kauce (Kč)</span><input name="kauce_castka" inputMode="decimal" defaultValue={s.kauce_castka ?? ""} className="pole" /></label>
                 <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" name="splatnost_predem" defaultChecked={!!s.splatnost_predem} />

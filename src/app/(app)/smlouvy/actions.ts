@@ -23,6 +23,10 @@ export async function pridatSmlouvu(f: FormData) {
     perioda: String(f.getAll("p_perioda")[i] ?? "mesicne"),
   })).filter((p) => p.castka > 0);
   if (!polozkyForm.some((p) => p.druh === "najem")) chyba("Chybí položka Nájem s částkou.");
+  const zacatek = t(f, "datum_od"), konecNajmu = t(f, "datum_do");
+  if (!zacatek) chyba("Vyplňte datum Nájem od.");
+  if (konecNajmu && konecNajmu < zacatek!) chyba("Datum „Nájem do“ je dřív než „Nájem od“. Opravte ho, nebo nechte prázdné pro dobu neurčitou.");
+  if (!t(f, "jmeno") && !t(f, "prijmeni") && !t(f, "nazev_firmy")) chyba("Vyplňte jméno a příjmení nájemníka nebo název firmy.");
 
   const { data: osoba, error: e1 } = await supabase.from("osoba").insert({
     druh: t(f, "nazev_firmy") ? "PO" : "FO", jmeno: t(f, "jmeno"), prijmeni: t(f, "prijmeni"), nazev_firmy: t(f, "nazev_firmy"),
@@ -39,7 +43,10 @@ export async function pridatSmlouvu(f: FormData) {
     datum_od: datumOd, datum_do: t(f, "datum_do"), den_splatnosti: n(f, "den_splatnosti") ?? 15,
     kauce_castka: n(f, "kauce_castka") ?? 0, poznamka: t(f, "poznamka"),
   }).select("id").single();
-  if (e2) chyba("Smlouva: " + e2.message);
+  if (e2) {
+    await supabase.from("osoba").delete().eq("id", osoba!.id); // nenechávat osiřelého nájemníka
+    chyba("Smlouvu se nepodařilo uložit: " + e2.message);
+  }
 
   await supabase.from("najemni_smlouva_osoba").insert({ smlouva_id: s!.id, osoba_id: osoba!.id, role: "najemce" });
 
