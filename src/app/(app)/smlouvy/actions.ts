@@ -8,10 +8,18 @@ import { mojeRole, navrhnoutSmazani, NAVRZENO } from "@/lib/role";
 const t = (f: FormData, k: string) => { const v = String(f.get(k) ?? "").trim(); return v === "" ? null : v; };
 const n = (f: FormData, k: string) => { const v = t(f, k); return v == null ? null : Number(v.replace(/\s/g, "").replace(",", ".")); };
 
-export async function pridatSmlouvu(f: FormData) {
+class ChybaFormulare extends Error {}
+
+/** Uloží novou smlouvu; při chybě vrátí {chyba} a formulář zůstane vyplněný. */
+export async function pridatSmlouvu(f: FormData): Promise<{ chyba: string } | void> {
+  try { await ulozitNovouSmlouvu(f); }
+  catch (e) { if (e instanceof ChybaFormulare) return { chyba: e.message }; throw e; }
+}
+
+async function ulozitNovouSmlouvu(f: FormData) {
   const supabase = await supabaseServer();
   const nemId = t(f, "nemovitost_id") ?? "";
-  const chyba = (m: string) => redirect(`/smlouvy/nova?nemovitost=${nemId}&chyba=${encodeURIComponent(m)}`);
+  const chyba = (m: string): never => { throw new ChybaFormulare(m); };
 
   const vs = (t(f, "variabilni_symbol") ?? "").replace(/\s/g, "");
   if (!/^\d{1,10}$/.test(vs)) chyba("Variabilní symbol musí mít 1–10 číslic.");

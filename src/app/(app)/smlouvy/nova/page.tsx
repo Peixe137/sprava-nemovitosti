@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FormularBezZtraty } from "@/components/FormularBezZtraty";
 import { KontrolaObdobi } from "@/components/KontrolaObdobi";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Odeslat } from "@/components/Odeslat";
@@ -47,7 +48,7 @@ export default async function NovaSmlouva({ searchParams }: PageProps<"/smlouvy/
           Nejdřív potřebujete aspoň jednu <Link href="/nemovitosti/nova" className="odkaz">nemovitost</Link> a jednoho <Link href="/vlastnici" className="odkaz">vlastníka</Link>.
         </p>
       )}
-      <form key={nemId} action={pridatSmlouvu} className="karta max-w-3xl space-y-5">
+      <FormularBezZtraty key={nemId} action={pridatSmlouvu} zpet="/smlouvy" className="karta max-w-3xl space-y-5">
         <fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-semibold">Co a kdo pronajímá</legend>
           <label className="block"><span className="stitek">Nemovitost</span>
@@ -99,7 +100,7 @@ export default async function NovaSmlouva({ searchParams }: PageProps<"/smlouvy/
 
         <label className="block"><span className="stitek">Poznámka</span><textarea name="poznamka" rows={2} className="pole" /></label>
         <div className="flex gap-3"><Odeslat>Uložit smlouvu</Odeslat><Link href="/smlouvy" className="tlacitko-svetle">Zrušit</Link></div>
-      </form>
+      </FormularBezZtraty>
     </>
   );
 }
