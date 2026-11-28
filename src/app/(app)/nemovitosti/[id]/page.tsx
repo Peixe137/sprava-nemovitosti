@@ -10,6 +10,7 @@ import { pridatKatastralniPolozku, smazatKatastralniPolozku, upravitKatastralniP
 import { Odeslat } from "@/components/Odeslat";
 import { DiskSoubory } from "@/components/DiskSoubory";
 import { EnergieSekce } from "@/components/EnergieSekce";
+import { SluzbySekce } from "@/components/SluzbySekce";
 import { diskNapojen, idSlozky } from "@/lib/googleDisk";
 import { Castka } from "@/components/Castka";
 
@@ -310,6 +311,7 @@ export default async function DetailNemovitosti({ params, searchParams }: PagePr
             </table>)}
         </section>
 
+        <SluzbySekce nemovitostId={id} budovaId={x.nadrazena_id} />
         <EnergieSekce nemovitostId={id} jednotky={jedn.map((j) => ({ id: j.id, nazev: j.nazev }))} />
 
         {slozkaId && (

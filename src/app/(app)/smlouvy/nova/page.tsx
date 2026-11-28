@@ -10,7 +10,7 @@ import { HledatNemovitost } from "@/components/HledatNemovitost";
 import { moznostiNemovitosti } from "@/lib/vyberNemovitosti";
 import { PolozkyPredpisu, type Polozka } from "@/components/PolozkyPredpisu";
 import { lvAJednotka, cisloSmlouvy } from "@/lib/jednotka";
-import { dnesIso, datum } from "@/lib/format";
+import { dnesIso, datum, nazevPolozky } from "@/lib/format";
 import { nactiCiselnik } from "@/lib/ciselnik";
 import { AdresaPole } from "@/components/AdresaPole";
 
@@ -46,6 +46,17 @@ export default async function NovaSmlouva({ searchParams }: PageProps<"/smlouvy/
     jednotka = n; vs = v.data as string | null;
     if (p.data) posledni = { ...p.data, predpis_polozka: (p.data.predpis_polozka as (Polozka & { platnost_do: string | null })[]).filter((x) => !x.platnost_do) };
   }
+  // zálohy a paušály ze služeb nemovitosti mají přednost před minulou smlouvou
+  const sluzbyNem = nemId ? ((await supabase.from("sluzba_nemovitosti").select("id, sluzba, upresneni, zpusob, castka_najemce, perioda")
+    .eq("nemovitost_id", nemId).is("platnost_do", null).in("zpusob", ["zaloha", "pausal"])).data ?? []) : [];
+  const sluzbyNazvy = await nactiCiselnik(supabase, "sluzba");
+  const predvyplnene: Polozka[] = sluzbyNem.length
+    ? [...(posledni?.predpis_polozka.filter((x) => !x.druh.startsWith("zaloha_") && !x.druh.startsWith("pausal_")) ?? [{ druh: "najem", castka: "", perioda: "mesicne" }]),
+       ...sluzbyNem.map((s) => {
+         const druh = `${s.zpusob}_${s.sluzba}`;
+         return { druh, popis: s.upresneni, castka: s.castka_najemce ?? "", perioda: s.perioda, sluzba_id: s.id, sluzba_nazev: nazevPolozky(druh, druhy, sluzbyNazvy) };
+       })]
+    : posledni?.predpis_polozka ?? [];
 
   const Pole = ({ name, label, type = "text", ...rest }: { name: string; label: string; type?: string; [k: string]: unknown }) => (
     <label className="block"><span className="stitek">{label}</span><input name={name} type={type} className="pole" {...rest} /></label>
@@ -120,7 +131,8 @@ export default async function NovaSmlouva({ searchParams }: PageProps<"/smlouvy/
 
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">Platby – nájem a zálohy</legend>
-          <PolozkyPredpisu vychozi={posledni?.predpis_polozka ?? []} druhy={druhy} />
+          <PolozkyPredpisu vychozi={predvyplnene} druhy={druhy} />
+          {sluzbyNem.length > 0 && <p className="mt-2 text-xs text-emerald-700">Zálohy a paušály jsou předvyplněné ze služeb nemovitosti ({sluzbyNem.length}). Částky jde upravit jen pro tuto smlouvu.</p>}
           <p className="mt-2 text-xs text-slate-500">Čtvrtletní, pololetní a roční položky se předepisují v měsíci začátku nájmu a pak po uplynutí periody.</p>
         </fieldset>
 

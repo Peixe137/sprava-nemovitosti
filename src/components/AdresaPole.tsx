@@ -29,7 +29,8 @@ export function AdresaPole({ name = "adresa", vychozi = "", label = "Adresa / s�
         <ul className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
           {vysledky.map((a) => (
             <li key={`${a.x},${a.y}`}>
-              <button type="button" onClick={() => { if (pole.current) pole.current.value = a.adresa; setPsano(false); setVysledky([]); }}
+              <button type="button" onMouseDown={(e) => e.preventDefault() /* Safari: klik nesmí shodit seznam dřív, než se vybere */}
+                onClick={() => { if (pole.current) pole.current.value = a.adresa; setPsano(false); setVysledky([]); }}
                 className="w-full px-3 py-2 text-left text-sm hover:bg-slate-50">{a.adresa}</button>
             </li>
           ))}

@@ -32,6 +32,7 @@ async function ulozitNovouSmlouvu(f: FormData) {
     druh: druh ?? "jine", popis: String(f.getAll("p_popis")[i] ?? "").trim() || null,
     castka: Number(String(f.getAll("p_castka")[i] ?? "").replace(/\s/g, "").replace(",", ".")) || 0,
     perioda: String(f.getAll("p_perioda")[i] ?? "mesicne"),
+    sluzba_id: String(f.getAll("p_sluzba")[i] ?? "") || null,
   })).filter((p) => p.castka > 0);
   if (!polozkyForm.some((p) => p.druh === "najem")) chyba("Chybí položka Nájem s částkou.");
   const zacatek = t(f, "datum_od"), konecNajmu = t(f, "datum_do");
@@ -114,8 +115,10 @@ export async function pridatPolozku(smlouvaId: string, f: FormData) {
   const od = (t(f, "platnost_od") ?? new Date().toISOString().slice(0, 10)).slice(0, 8) + "01";
   const { error } = await supabase.from("predpis_polozka").insert({
     smlouva_id: smlouvaId, druh: (await kodPolozky(supabase, "predpis", t(f, "druh"), t(f, "druh_nova"))) ?? "jine", popis: t(f, "popis"), castka: n(f, "castka") ?? 0,
-    perioda: t(f, "perioda") ?? "mesicne", platnost_od: od,
+    perioda: t(f, "perioda") ?? "mesicne", platnost_od: od, sluzba_id: t(f, "sluzba_id"),
   });
+  if (!error && t(f, "sluzba_id") && f.get("i_vychozi") === "on")
+    await supabase.from("sluzba_nemovitosti").update({ castka_najemce: n(f, "castka"), perioda: t(f, "perioda") ?? "mesicne" }).eq("id", t(f, "sluzba_id")!);
   if (error) zpet(smlouvaId, error.message);
   zpet(smlouvaId, await prepocitat(supabase, smlouvaId));
 }

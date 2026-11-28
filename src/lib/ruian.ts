@@ -59,7 +59,9 @@ export async function detailMista(x: number, y: number): Promise<DetailMista> {
   const prvni = casti[0] ?? "";
   const ulice = /^\D+\s\d/.test(prvni) && !/^č\.\s?(p|ev)\./i.test(prvni) ? prvni.replace(/\s[\d/a-zA-Z]+$/, "") : null;
   const posledni = casti[casti.length - 1] ?? "";
-  const obec = posledni.match(/^\d{3}\s?\d{2}\s+(.+)$/)?.[1] ?? null;
+  // obec: z „37001 Doubravice“; když v textu chybí, vezme se název před č.p. („Doubravice č.p. 12“) nebo část obce
+  const obec = posledni.match(/^\d{3}\s?\d{2}\s+(.+)$/)?.[1]
+    ?? prvni.match(/^(\D+?)\s+(č\.\s?(p|ev)\.\s?)?\d/i)?.[1] ?? (casti.length > 1 ? casti[casti.length - 2] : null);
   return {
     adresa,
     ulice,

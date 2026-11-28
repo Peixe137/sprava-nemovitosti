@@ -27,15 +27,16 @@ export function RuianAdresa() {
       setVybrano(r.data);
       const form = box.current?.closest("form");
       if (!form) return;
-      const nastav = (jmeno: string, hodnota: unknown) => {
+      const nastav = (jmeno: string, hodnota: unknown, prepsat = false) => {
         const el = form.elements.namedItem(jmeno) as HTMLInputElement | null;
-        if (el && hodnota != null && hodnota !== "") el.value = String(hodnota);
+        if (el && ((hodnota != null && hodnota !== "") || prepsat)) el.value = hodnota == null ? "" : String(hodnota);
       };
       const d = r.data;
-      nastav("ulice", d.ulice);
-      nastav("cislo_popisne", d.cislo_popisne);
-      nastav("obec", d.obec);
-      nastav("psc", d.psc);
+      // adresa se přepíše celá – i ve vesnici bez ulic (ulice zůstane prázdná, místo ní je obec / část obce)
+      nastav("ulice", d.ulice, true);
+      nastav("cislo_popisne", d.cislo_popisne, true);
+      nastav("obec", d.obec, true);
+      nastav("psc", d.psc, true);
       nastav("katastralni_uzemi", d.katastralni_uzemi);
       nastav("parcelni_cislo", d.parcela?.cislo);
       nastav("zem_sirka", d.zem_sirka); nastav("zem_delka", d.zem_delka);
@@ -54,7 +55,7 @@ export function RuianAdresa() {
         <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
           {vysledky.map((a) => (
             <li key={`${a.x},${a.y}`}>
-              <button type="button" onClick={() => vyber(a)} className="w-full px-3 py-2 text-left text-sm hover:bg-slate-50">{a.adresa}</button>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => vyber(a)} className="w-full px-3 py-2 text-left text-sm hover:bg-slate-50">{a.adresa}</button>
             </li>
           ))}
         </ul>

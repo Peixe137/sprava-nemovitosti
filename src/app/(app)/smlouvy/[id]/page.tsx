@@ -3,6 +3,7 @@ import { KontrolaObdobi } from "@/components/KontrolaObdobi";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { nactiCiselnik } from "@/lib/ciselnik";
+import { nazevPolozky, DRUHY_MERIDEL } from "@/lib/format";
 import { VyberCiselnik } from "@/components/VyberCiselnik";
 import { STAVY_POHLEDAVKY, PERIODY, datum, mesic } from "@/lib/format";
 import { Odeslat } from "@/components/Odeslat";
@@ -20,12 +21,18 @@ export default async function DetailSmlouvy({ params, searchParams }: PageProps<
     .eq("id", id).maybeSingle();
   if (!s) notFound();
 
-  const [predpis, pohledavky, protokoly, vyuctovani] = await Promise.all([
+  const nemId = (s.nemovitost as { id: string } | null)?.id ?? s.nemovitost_id;
+  const [predpis, pohledavky, protokoly, vyuctovani, sluzbyNem, sluzbyNazvy, meridlaNem] = await Promise.all([
     supabase.from("predpis_polozka").select("*").eq("smlouva_id", id).order("platnost_od"),
     supabase.from("pohledavka").select("*").eq("smlouva_id", id).order("obdobi", { ascending: false }),
     supabase.from("predavaci_protokol").select("id, druh, datum").eq("smlouva_id", id).order("datum"),
     supabase.from("vyuctovani").select("id, obdobi_od, obdobi_do, vysledek, stav, lhuta_dorucit").eq("smlouva_id", id).order("obdobi_od", { ascending: false }),
+    supabase.from("sluzba_nemovitosti").select("id, sluzba, upresneni, zpusob, castka_najemce, perioda, meridlo_id").eq("nemovitost_id", nemId).is("platnost_do", null).order("sluzba"),
+    nactiCiselnik(supabase, "sluzba"),
+    supabase.from("meridlo").select("id, druh, vyrobni_cislo, umisteni").eq("nemovitost_id", nemId).eq("aktivni", true),
   ]);
+  const sluzby = sluzbyNem.data ?? [];
+  const nazevSluzby = (sid: string | null) => { const x = sluzby.find((y) => y.id === sid); return x ? sluzbyNazvy[x.sluzba] ?? x.sluzba : null; };
   const dnes = new Date().toISOString().slice(0, 10);
   const dluh = (pohledavky.data ?? []).filter((p) => ["otevrena", "castecne"].includes(p.stav) && p.splatnost < dnes)
     .reduce((a, p) => a + Number(p.castka) - Number(p.uhrazeno), 0);
@@ -117,6 +124,22 @@ export default async function DetailSmlouvy({ params, searchParams }: PageProps<
             </details>
           </section>
           <section className="karta text-sm">
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <h2 className="font-semibold">Služby a měřidla nemovitosti</h2>
+              <Link href={`/nemovitosti/${nemId}#sluzby`} className="text-xs text-blue-700 hover:underline">upravit u nemovitosti →</Link>
+            </div>
+            {sluzby.length === 0 && (meridlaNem.data ?? []).length === 0 ? <p className="text-slate-500">U nemovitosti zatím nejsou zapsané služby ani měřidla.</p> : (
+              <ul className="space-y-1">
+                {sluzby.map((x) => (
+                  <li key={x.id} className="flex justify-between gap-2"><span>{sluzbyNazvy[x.sluzba] ?? x.sluzba}{x.upresneni ? ` (${x.upresneni})` : ""}</span>
+                    <span className="text-xs text-slate-500">{({ zaloha: "záloha", pausal: "paušál", vlastnik: "nese vlastník", najemce_primo: "nájemník přímo" } as Record<string, string>)[x.zpusob]}{x.castka_najemce != null ? ` · výchozí ${x.castka_najemce} Kč` : ""}</span></li>))}
+                {(meridlaNem.data ?? []).map((m) => (
+                  <li key={m.id} className="flex justify-between gap-2 text-slate-600"><span>{DRUHY_MERIDEL[m.druh] ?? m.druh} {m.vyrobni_cislo ?? ""}</span>
+                    <Link href={`/meridla/${m.id}`} className="text-xs odkaz">odečty</Link></li>))}
+              </ul>)}
+            <p className="mt-2 text-xs text-slate-500">Stavy měřidel při převzetí a předání zapíšete předávacím protokolem.</p>
+          </section>
+          <section className="karta text-sm">
             <h2 className="mb-3 font-semibold">Předpis plateb</h2>
             <ul className="divide-y divide-slate-100">
               {(predpis.data ?? []).map((p) => {
@@ -124,7 +147,8 @@ export default async function DetailSmlouvy({ params, searchParams }: PageProps<
                 return (
                   <li key={p.id} className={`py-2 ${skoncila ? "text-slate-400" : ""}`}>
                     <div className="flex justify-between gap-2">
-                      <span>{DRUHY_PREDPISU[p.druh] ?? p.druh}{p.popis ? ` – ${p.popis}` : ""}</span>
+                      <span>{nazevPolozky(p.druh, DRUHY_PREDPISU, sluzbyNazvy)}{p.popis ? ` – ${p.popis}` : ""}
+                        {p.sluzba_id && <span className="ml-1 rounded-full bg-emerald-50 px-1.5 text-[10px] text-emerald-700" title="navázáno na službu nemovitosti">služba nemovitosti</span>}</span>
                       <span className="whitespace-nowrap"><Castka v={p.castka} /> <span className="text-xs text-slate-500">{PERIODY[p.perioda] ?? ""}</span></span>
                     </div>
                     <div className="flex items-center justify-between text-xs text-slate-500">
@@ -145,6 +169,12 @@ export default async function DetailSmlouvy({ params, searchParams }: PageProps<
               <summary className="cursor-pointer text-blue-700">+ Přidat položku / změnit nájem</summary>
               <form action={pridatPolozku.bind(null, id)} className="mt-3 grid gap-2 sm:grid-cols-2">
                 <VyberCiselnik name="druh" moznosti={DRUHY_PREDPISU} />
+                {sluzby.length > 0 && (
+                  <label className="block sm:col-span-2"><span className="stitek">Patří ke službě nemovitosti (pro vyúčtování)</span>
+                    <select name="sluzba_id" defaultValue="" className="pole"><option value="">– žádná (nájem, jiné) –</option>
+                      {sluzby.map((x) => <option key={x.id} value={x.id}>{sluzbyNazvy[x.sluzba] ?? x.sluzba}{x.upresneni ? ` (${x.upresneni})` : ""} – výchozí {x.castka_najemce ?? "–"} Kč {PERIODY[x.perioda]}</option>)}
+                    </select>
+                    <span className="mt-1 flex items-center gap-2 text-xs"><input type="checkbox" name="i_vychozi" /> částku uložit i jako výchozí u nemovitosti (pro další nájmy)</span></label>)}
                 <input name="popis" placeholder="upřesnění" className="pole" />
                 <input name="castka" required placeholder="Kč" inputMode="decimal" className="pole" />
                 <select name="perioda" className="pole">{Object.entries(PERIODY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>

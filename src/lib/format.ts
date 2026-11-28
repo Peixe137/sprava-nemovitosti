@@ -82,9 +82,22 @@ export const OPAKOVANI: Record<string, string> = { zadne: "Neopakuje se", mesicn
 /** Služby k přeúčtování (u nákladu) a jejich řádky ve vyúčtování. */
 export const SLUZBY: Record<string, string> = {
   voda: "Voda (vodné a stočné)", suv: "SUV – studená voda", stocne: "Stočné", tuv: "TUV – teplá voda", teplo: "Vytápění (teplo)",
-  elektrina: "Elektřina (podružné elektroměry)", plyn: "Plyn", elektrina_spol: "Elektřina společných prostor", vytah: "Výtah", uklid: "Úklid",
-  osvetleni: "Osvětlení", odpad: "Komunální odpad", internet: "Internet", ostatni: "Ostatní služby",
+  elektrina: "Elektřina (podružné elektroměry)", plyn: "Plyn", elektrina_spol: "Elektřina společných prostor", vytah: "Výtah", uklid: "Úklid společných prostor",
+  osvetleni: "Osvětlení", odpad: "Komunální odpad", internet: "Internet", fond_oprav: "Fond oprav (dlouhodobá záloha)",
+  sprava: "Správa domu (SVJ / správce)", pojisteni_domu: "Pojištění domu", komin: "Komíny a revize", ostatni: "Ostatní služby",
 };
+/** Jak se služba jednotky platí z pohledu nájemníka. */
+export const ZPUSOBY_SLUZBY: Record<string, string> = {
+  zaloha: "Záloha nájemníka – vyúčtovat", pausal: "Paušál nájemníka – nevyúčtovává se",
+  vlastnik: "Nese vlastník – nájemníkovi se nepřeúčtovává", najemce_primo: "Hradí nájemník přímo dodavateli",
+};
+export const KLICE_SLUZBY: Record<string, string> = { spotreba: "podle spotřeby (měřidlo)", plocha: "podle plochy", osoby: "podle počtu osob", pevny: "pevná částka" };
+/** Název položky předpisu: z číselníku, jinak „Záloha – <služba>“ / „Paušál – <služba>“. */
+export function nazevPolozky(druh: string, predpis: Record<string, string>, sluzby: Record<string, string> = SLUZBY) {
+  if (predpis[druh]) return predpis[druh];
+  const m = druh.match(/^(zaloha|pausal)_(.+)$/);
+  return m ? `${m[1] === "zaloha" ? "Záloha" : "Paušál"} – ${sluzby[m[2]] ?? m[2]}` : druh;
+}
 
 /** Energie a měřidla */
 export const KOMODITY: Record<string, string> = {

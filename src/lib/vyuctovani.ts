@@ -8,7 +8,8 @@ export type RadekVyuctovani = { sluzba: string; nazev: string; naklad: number; z
 import { RADKY } from "@/lib/vyuctovani-radky";
 export { RADKY };
 const RADEK_SLUZBY = (s: string) => (s === "suv" || s === "stocne" ? "voda" : s in RADKY ? s : "sluzby");
-const ZALOHA: Record<string, string> = { zaloha_voda: "voda", zaloha_tuv: "tuv", zaloha_teplo: "teplo", zaloha_elektrina: "elektrina", zaloha_plyn: "plyn", zaloha_sluzby: "sluzby" };
+/** zaloha_<služba> → řádek vyúčtování (zálohy na cokoli dalšího patří do „Ostatní služby“) */
+const zalohaRadek = (druh: string) => (druh.startsWith("zaloha_") ? RADEK_SLUZBY(druh.slice(7)) : null);
 
 const den = (d: string) => Math.round(Date.parse(d + "T12:00:00Z") / 864e5);
 const prekryv = (a1: string, b1: string, a2: string, b2: string) => Math.max(0, Math.min(den(b1), den(b2)) - Math.max(den(a1), den(a2)) + 1);
@@ -41,7 +42,7 @@ export async function vypocitatVyuctovani(supabase: Db, smlouvaId: string, od: s
   // zálohy
   const zalohy = new Map<string, number>();
   for (const p of pohl.data ?? []) for (const x of (p.pohledavka_polozka ?? []) as { druh: string; castka: number }[]) {
-    const r = ZALOHA[x.druh]; if (r) zalohy.set(r, (zalohy.get(r) ?? 0) + Number(x.castka));
+    const r = zalohaRadek(x.druh); if (r) zalohy.set(r, (zalohy.get(r) ?? 0) + Number(x.castka));
   }
 
   // měřidla a odečty (jednotka, budova, ostatní jednotky budovy)
