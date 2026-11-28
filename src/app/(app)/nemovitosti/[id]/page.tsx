@@ -4,6 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { STAVY_NEMOVITOSTI, VYUZITI, korun, datum, DUVODY_ARCHIVACE, OMEZENI } from "@/lib/format";
 import { budouciNajem, denPred, pronajateIds } from "@/lib/obsazenost";
 import { Chyba, Nadpis } from "@/components/Chyba";
+import { clenove, jmenoClena } from "@/components/PoleSpravce";
 import { stitkyNemovitosti, StitkyStavu } from "@/lib/stavNemovitosti";
 import { pridatKatastralniPolozku, smazatKatastralniPolozku, upravitKatastralniPolozku, pridatOmezeni, smazatOmezeni } from "../actions";
 import { Odeslat } from "@/components/Odeslat";
@@ -51,8 +52,10 @@ export default async function DetailNemovitosti({ params, searchParams }: PagePr
 
   const vlastnici = (x.vlastnictvi ?? []).map((v: { podil_citatel: number; podil_jmenovatel: number; vlastnik: { nazev: string } }) =>
     `${v.vlastnik?.nazev}${v.podil_jmenovatel > 1 ? ` (${v.podil_citatel}/${v.podil_jmenovatel})` : ""}`).join(", ") || "–";
+  const lide = await clenove();
   const zakladni: [string, string][] = [
     ["Typ", `${x.typ_kod} – ${x.typ?.nazev ?? ""}`],
+    ["Správce", jmenoClena(lide.find((c) => c.user_id === x.spravce_id))],
     ["Fáze", STAVY_NEMOVITOSTI[x.stav] ?? x.stav],
     ["Využití", [VYUZITI[x.vyuziti], obsazenost].filter(Boolean).join(" · ")],
     ...(x.patro != null ? [["Patro", x.patro === 0 ? "přízemí" : `${x.patro}.`] as [string, string]] : []),

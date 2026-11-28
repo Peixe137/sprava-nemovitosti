@@ -5,6 +5,7 @@ import { Odeslat } from "@/components/Odeslat";
 import { PatriPod } from "@/components/PatriPod";
 import { CisloJednotky } from "@/components/CisloJednotky";
 import { datum } from "@/lib/format";
+import { PoleSpravce } from "@/components/PoleSpravce";
 
 type Zaznam = Record<string, string | number | null | undefined>;
 type Props = {
@@ -65,6 +66,7 @@ export function FormularNemovitosti({ akce, zrusit, typy, vlastnici, budovy, rod
         <div className="grid gap-3 sm:grid-cols-3">
           {Stav}
           <Pole name="plocha_m2" label="Plocha m²" inputMode="decimal" v={v} />
+          <PoleSpravce vychozi={v?.spravce_id != null ? String(v.spravce_id) : null} />
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <CisloJednotky ku={rodic.katastralni_uzemi ?? null} cp={rodic.cislo_popisne ?? rodic.parcelni_cislo ?? null} patro={v?.patro != null ? Number(v.patro) : null} kod={v?.kod_jednotky != null ? String(v.kod_jednotky) : null} />
@@ -91,8 +93,9 @@ export function FormularNemovitosti({ akce, zrusit, typy, vlastnici, budovy, rod
         <label className="block"><span className="stitek">Patří pod (areál)</span>
           <PatriPod budovy={budovy.filter((b) => b.id !== v?.id)} vychozi={String(v?.nadrazena_id ?? "")} prepnout={!uprava} /></label>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         {Stav}
+        <PoleSpravce vychozi={v?.spravce_id != null ? String(v.spravce_id) : null} />
       </div>
       {Upozorneni}
 

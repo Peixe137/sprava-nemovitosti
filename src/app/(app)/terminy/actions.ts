@@ -13,6 +13,7 @@ const udaje = (f: FormData) => ({
   nazev: t(f, "nazev"), druh: t(f, "druh") ?? "ukol", priorita: t(f, "priorita") ?? "dulezite", datum: t(f, "datum"),
   nemovitost_id: t(f, "nemovitost"), opakovani: t(f, "opakovani") ?? "zadne",
   upozornit_dni: Number(t(f, "upozornit_dni") ?? 14), popis: t(f, "popis"),
+  zodpovedny_id: t(f, "zodpovedny_id"),  // prázdné = doplní databáze (správce nemovitosti, jinak administrátor)
 });
 
 export async function pridatTermin(f: FormData) {

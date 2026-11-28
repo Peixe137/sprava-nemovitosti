@@ -19,6 +19,7 @@ function udaje(f: FormData) {
     cislo_popisne: t(f, "cislo_popisne"), ulice: t(f, "ulice"), obec: t(f, "obec"), psc: t(f, "psc"),
     plocha_m2: n(f, "plocha_m2"), porizovaci_cena: n(f, "porizovaci_cena"), datum_porizeni: t(f, "datum_porizeni"),
     trzni_hodnota: n(f, "trzni_hodnota"), drive_folder_url: t(f, "drive_folder_url"), poznamka: t(f, "poznamka"),
+    ...(f.has("spravce_id") ? { spravce_id: t(f, "spravce_id") } : {}),
   };
 }
 

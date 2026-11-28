@@ -7,12 +7,13 @@ import { HledatNemovitost } from "@/components/HledatNemovitost";
 import { moznostiNemovitosti } from "@/lib/vyberNemovitosti";
 import { DRUHY_TERMINU, PRIORITY, OPAKOVANI, datum } from "@/lib/format";
 import { Prilohy, nactiPrilohy, organizace } from "@/components/Prilohy";
+import { clenove, jmenoClena, type Clen } from "@/components/PoleSpravce";
 import { pridatTermin, upravitTermin, splnitTermin, znovuOtevrit, smazatTermin } from "./actions";
 
-type T = { id: string; druh: string; nazev: string; datum: string; priorita: string; popis: string | null; opakovani: string; upozornit_dni: number;
+type T = { zodpovedny_id: string | null; id: string; druh: string; nazev: string; datum: string; priorita: string; popis: string | null; opakovani: string; upozornit_dni: number;
   splneno: boolean; splneno_dne: string | null; nemovitost_id: string | null; nemovitost: { nazev: string } | null };
 
-function Formular({ akce, v, moznosti, tlacitko }: { akce: (f: FormData) => Promise<void>; v?: T; moznosti: Awaited<ReturnType<typeof moznostiNemovitosti>>; tlacitko: string }) {
+function Formular({ akce, v, moznosti, tlacitko, lide }: { akce: (f: FormData) => Promise<void>; v?: T; moznosti: Awaited<ReturnType<typeof moznostiNemovitosti>>; tlacitko: string; lide: Clen[] }) {
   return (
     <form action={akce} className="grid gap-3 text-sm sm:grid-cols-4">
       <label className="block sm:col-span-2"><span className="stitek">Co</span><input name="nazev" required defaultValue={v?.nazev} placeholder="Revize plynu, výměna zámku, pojistka…" className="pole" /></label>
@@ -25,6 +26,11 @@ function Formular({ akce, v, moznosti, tlacitko }: { akce: (f: FormData) => Prom
         <select name="opakovani" defaultValue={v?.opakovani ?? "zadne"} className="pole">{Object.entries(OPAKOVANI).map(([k, x]) => <option key={k} value={k}>{x}</option>)}</select></label>
       <label className="block"><span className="stitek">Upozornit dní předem</span><input type="number" name="upozornit_dni" min={0} max={365} defaultValue={v?.upozornit_dni ?? 14} className="pole" /></label>
       <label className="block"><span className="stitek">Nemovitost</span><HledatNemovitost name="nemovitost" moznosti={moznosti} vychozi={v?.nemovitost_id ?? ""} prazdna="Bez nemovitosti" /></label>
+      <label className="block"><span className="stitek">Zodpovídá</span>
+        <select name="zodpovedny_id" defaultValue={v?.zodpovedny_id ?? ""} className="pole">
+          <option value="">Správce nemovitosti / administrátor</option>
+          {lide.map((c) => <option key={c.user_id} value={c.user_id}>{jmenoClena(c)}</option>)}
+        </select></label>
       <label className="block sm:col-span-3"><span className="stitek">Poznámka</span><textarea name="popis" rows={2} defaultValue={v?.popis ?? ""} className="pole" /></label>
       <div className="flex items-end"><Odeslat className="w-full justify-center">{tlacitko}</Odeslat></div>
     </form>
@@ -39,12 +45,13 @@ export default async function Terminy({ searchParams }: PageProps<"/terminy">) {
   const nem = typeof sp.nemovitost === "string" ? sp.nemovitost : "";
   const uprav = typeof sp.uprav === "string" ? sp.uprav : "";
   const supabase = await supabaseServer();
-  let q = supabase.from("termin").select("id, druh, nazev, datum, priorita, popis, opakovani, upozornit_dni, splneno, splneno_dne, nemovitost_id, nemovitost(nazev)")
+  let q = supabase.from("termin").select("id, druh, nazev, datum, priorita, popis, opakovani, upozornit_dni, splneno, splneno_dne, nemovitost_id, zodpovedny_id, nemovitost(nazev)")
     .eq("splneno", zobrazit === "splnene").order(zobrazit === "splnene" ? "splneno_dne" : "datum", { ascending: zobrazit !== "splnene" }).limit(300);
   if (priorita) q = q.eq("priorita", priorita);
-  const [{ data }, moznosti, podrizene] = await Promise.all([
+  const [{ data }, moznosti, podrizene, lide] = await Promise.all([
     q, moznostiNemovitosti(supabase, { vcetneArchivu: false }),
     nem ? supabase.from("nemovitost").select("id").eq("nadrazena_id", nem) : Promise.resolve({ data: [] as { id: string }[] }),
+    clenove(),
   ]);
   const ids = new Set([nem, ...(podrizene.data ?? []).map((x) => x.id)]);
   const PORADI: Record<string, number> = { urgentni: 0, dulezite: 1, nedulezite: 2 };
@@ -63,7 +70,7 @@ export default async function Terminy({ searchParams }: PageProps<"/terminy">) {
       <Zprava />
       <details className="karta mb-6" open={radky.length === 0 && zobrazit === "otevrene"}>
         <summary className="cursor-pointer font-medium">+ Nový úkol nebo termín</summary>
-        <div className="mt-3"><Formular akce={pridatTermin} moznosti={moznosti} tlacitko="Přidat" /></div>
+        <div className="mt-3"><Formular akce={pridatTermin} moznosti={moznosti} tlacitko="Přidat" lide={lide} /></div>
       </details>
 
       <div className="mb-4 flex flex-wrap items-center gap-1.5 text-sm">
@@ -99,7 +106,10 @@ export default async function Terminy({ searchParams }: PageProps<"/terminy">) {
                       <b className={r.splneno ? "line-through" : ""}>{r.nazev}</b>
                       <span className="text-xs text-slate-500">{DRUHY_TERMINU[r.druh] ?? r.druh}{r.opakovani !== "zadne" ? ` · ${OPAKOVANI[r.opakovani].toLowerCase()}` : ""}</span>
                     </div>
-                    {r.nemovitost && <Link href={`/nemovitosti/${r.nemovitost_id}`} className="text-xs odkaz">{r.nemovitost.nazev}</Link>}
+                    <div className="flex flex-wrap gap-x-3 text-xs">
+                      {r.nemovitost && <Link href={`/nemovitosti/${r.nemovitost_id}`} className="odkaz">{r.nemovitost.nazev}</Link>}
+                      {r.zodpovedny_id && <span className="text-slate-500">zodpovídá: {jmenoClena(lide.find((c) => c.user_id === r.zodpovedny_id))}</span>}
+                    </div>
                     {r.popis && <div className="mt-1 whitespace-pre-line text-xs text-slate-600">{r.popis}</div>}
                     {(prilohy.get(r.id)?.length ?? 0) > 0 && uprav !== r.id && <div className="mt-2"><Prilohy seznam={prilohy.get(r.id)!} org={org} tabulka="termin" zaznamId={r.id} cesta={cestaZpet} nahravat={false} /></div>}
                   </div>
@@ -111,7 +121,7 @@ export default async function Terminy({ searchParams }: PageProps<"/terminy">) {
                 </div>
                 {uprav === r.id && (
                   <div className="mt-3 border-t border-slate-100 pt-3">
-                    <Formular akce={upravitTermin.bind(null, r.id)} v={r} moznosti={moznosti} tlacitko="Uložit" />
+                    <Formular akce={upravitTermin.bind(null, r.id)} v={r} moznosti={moznosti} tlacitko="Uložit" lide={lide} />
                     <div className="mt-3"><div className="stitek mb-1">Fotky a dokumenty</div>
                       <Prilohy seznam={prilohy.get(r.id) ?? []} org={org} tabulka="termin" zaznamId={r.id} cesta={cestaZpet} /></div>
                     <form action={smazatTermin.bind(null, r.id)} className="mt-2 text-right"><button className="text-xs text-slate-400 hover:text-red-700">smazat</button></form>
