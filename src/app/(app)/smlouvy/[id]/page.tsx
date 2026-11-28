@@ -95,8 +95,10 @@ export default async function DetailSmlouvy({ params, searchParams }: PageProps<
               <div><dt className="stitek">Nemovitost</dt><dd><Link href={`/nemovitosti/${s.nemovitost?.id}`} className="odkaz">{s.nemovitost?.nazev}</Link></dd></div>
             </dl>
             <details className="mt-4 border-t border-slate-100 pt-3">
-              <summary className="cursor-pointer text-blue-700">Upravit podmínky (období, splatnost, kauce)</summary>
+              <summary className="cursor-pointer text-blue-700">Upravit podmínky (VS, období, splatnost, kauce)</summary>
               <form action={upravitPodminky.bind(null, id)} className="mt-3 grid gap-2 sm:grid-cols-2">
+                <label className="block sm:col-span-2"><span className="stitek">Variabilní symbol (LV + č.p. + jednotka, max. 10 číslic)</span>
+                  <input name="variabilni_symbol" required inputMode="numeric" pattern="[0-9 ]{1,13}" defaultValue={s.variabilni_symbol} className="pole font-mono" /></label>
                 <label className="block"><span className="stitek">Začátek</span><input type="date" name="datum_od" required defaultValue={s.datum_od} className="pole" /></label>
                 <label className="block"><span className="stitek">Konec (prázdné = neurčito)</span><input type="date" name="datum_do" defaultValue={s.datum_do ?? ""} className="pole" /></label>
                 <label className="block"><span className="stitek">Den splatnosti v měsíci</span><input type="number" name="den_splatnosti" min={1} max={31} required defaultValue={s.den_splatnosti} className="pole" /></label>

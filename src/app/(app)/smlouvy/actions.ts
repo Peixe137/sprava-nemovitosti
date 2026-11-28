@@ -148,8 +148,12 @@ export async function upravitPodminky(smlouvaId: string, f: FormData) {
   const od = t(f, "datum_od"), doo = t(f, "datum_do");
   if (!od) zpet(smlouvaId, "Vyplňte začátek smlouvy.");
   if (doo && od && doo < od) zpet(smlouvaId, "Konec smlouvy je před jejím začátkem.");
+  const vs = (t(f, "variabilni_symbol") ?? "").replace(/\s/g, "");
+  if (!/^\d{1,10}$/.test(vs)) zpet(smlouvaId, "Variabilní symbol musí mít 1–10 číslic.");
+  const { data: obsazeny } = await supabase.from("najemni_smlouva").select("id").eq("variabilni_symbol", vs).neq("id", smlouvaId).limit(1);
+  if (obsazeny?.length) zpet(smlouvaId, `Variabilní symbol ${vs} už má jiná smlouva.`);
   const { error } = await supabase.from("najemni_smlouva").update({
-    datum_od: od, datum_do: doo, den_splatnosti: den, splatnost_predem: f.get("splatnost_predem") === "on", kauce_castka: n(f, "kauce_castka"),
+    variabilni_symbol: vs, datum_od: od, datum_do: doo, den_splatnosti: den, splatnost_predem: f.get("splatnost_predem") === "on", kauce_castka: n(f, "kauce_castka"),
   }).eq("id", smlouvaId);
   if (error) zpet(smlouvaId, error.message);
   zpet(smlouvaId, await prepocitat(supabase, smlouvaId));

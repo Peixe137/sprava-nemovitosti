@@ -1,0 +1,2 @@
+-- VS = LV + číslo popisné + číslo jednotky (např. 1910 147 104), max. 10 číslic; jinak dřívější tvar LV + jednotka + pořadí.
+-- (aplikováno přes MCP; plné znění funkce navrhnout_vs viz databáze) + oprava VS CETIN 19101041 → 1910147104
