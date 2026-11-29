@@ -43,7 +43,7 @@ export function TabulkaNemovitosti({ radky, archiv, rozbalit = false }: { radky:
           </button>) : !odsazeni && <span className="mr-1 inline-block w-5" />}
         <span className="mr-2 inline-block w-6 rounded bg-slate-100 text-center text-xs font-semibold">{x.typ_kod}</span>
         <Link href={`/nemovitosti/${x.id}`} className="odkaz">{x.nazev}</Link>
-        {pocetJednotek > 0 && <button type="button" onClick={() => prepnoutBudovu(x.id)} className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-200">{pocetJednotek} {pocetJednotek === 1 ? "jednotka" : pocetJednotek < 5 ? "jednotky" : "jednotek"}</button>}
+        {pocetJednotek > 0 && <button type="button" onClick={() => prepnoutBudovu(x.id)} className="ml-2 rounded-full border border-red-500 bg-white px-2 py-0.5 text-xs font-medium text-red-700 hover:bg-red-50">{pocetJednotek} {pocetJednotek === 1 ? "jednotka" : pocetJednotek < 5 ? "jednotky" : "jednotek"}</button>}
       </td>
       <td>{x.adresa ? <a href={x.mapa!} target="_blank" rel="noopener" className="hover:underline" title="Otevřít na Mapy.cz">{x.adresa} <span className="text-blue-700">↗</span></a> : "–"}</td>
       <td className="whitespace-nowrap">{x.lv ? "LV " + x.lv : "–"}</td>
