@@ -82,7 +82,7 @@ export default async function Terminy({ searchParams }: PageProps<"/terminy">) {
       <Zprava />
       <details className="karta mb-6" open={radky.length === 0 && zobrazit === "otevrene"}>
         <summary className="cursor-pointer font-medium">+ Nový úkol nebo termín</summary>
-        <div className="mt-3"><Formular akce={pridatTermin} moznosti={moznosti} tlacitko="Přidat" lide={viditelni} /></div>
+        <div className="mt-3"><Formular akce={pridatTermin} moznosti={moznosti} tlacitko="Přidat" lide={lide} /></div>
       </details>
 
       <div className="mb-4 flex flex-wrap items-center gap-1.5 text-sm">
@@ -139,7 +139,7 @@ export default async function Terminy({ searchParams }: PageProps<"/terminy">) {
                 </div>
                 {uprav === r.id && (
                   <div className="mt-3 border-t border-slate-100 pt-3">
-                    <Formular akce={upravitTermin.bind(null, r.id)} v={r} moznosti={moznosti} tlacitko="Uložit" lide={viditelni} />
+                    <Formular akce={upravitTermin.bind(null, r.id)} v={r} moznosti={moznosti} tlacitko="Uložit" lide={lide} />
                     <div className="mt-3"><div className="stitek mb-1">Fotky a dokumenty</div>
                       <Prilohy seznam={prilohy.get(r.id) ?? []} org={org} tabulka="termin" zaznamId={r.id} cesta={cestaZpet} /></div>
                     <form action={smazatTermin.bind(null, r.id)} className="mt-2 text-right"><button className="text-xs text-slate-400 hover:text-red-700">smazat</button></form>
