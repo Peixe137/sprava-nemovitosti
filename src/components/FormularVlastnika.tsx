@@ -25,6 +25,7 @@ export function FormularVlastnika({ akce, v, tlacitko = "Uložit" }: { akce: (f:
       </div>
       <div className="grid grid-cols-2 gap-3">
         <label className="block"><span className="stitek">DIČ</span><input name="dic" defaultValue={h(v, "dic")} className="pole" /></label>
+        <label className="block"><span className="stitek">Číslo účtu (u vlastních firem povinné)</span><input name="cislo_uctu" defaultValue={h(v, "cislo_uctu")} placeholder="123456789/0800 nebo IBAN" pattern="(\d{1,6}-)?\d{2,10}/\d{4}|[A-Za-z]{2}\d{2}[A-Za-z0-9 ]{10,32}" title="Ve tvaru předčíslí-číslo/kód banky (např. 19-123456789/0800) nebo IBAN" className="pole font-mono" /></label>
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="platce_dph" defaultChecked={!!v?.platce_dph} /> Plátce DPH</label>
       </div>
       <AdresaPole vychozi={h(v, "adresa")} />

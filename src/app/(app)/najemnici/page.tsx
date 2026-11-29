@@ -62,12 +62,13 @@ export default async function Najemnici({ searchParams }: PageProps<"/najemnici"
         {chip("finance", "dluzi", "Dluží", finance)}
         {chip("finance", "nedluzi", "Nedluží", finance)}
         <span className="mx-2 text-slate-300">|</span>
-        {chip("ukoly", ukoly ? "" : "1", ukoly ? "✓ Jen s otevřenými termíny" : "Jen s otevřenými termíny", ukoly ? "" : "x")}
+        {chip("ukoly", ukoly ? "" : "1", ukoly ? "✓ Jen s nevyřízenými úkoly" : "Jen s nevyřízenými úkoly", ukoly ? "" : "x")}
+        <span className="text-xs text-slate-500">= nájemníci, u jejichž smlouvy nebo nemovitosti je nesplněný úkol či termín (revize, konec nájmu, oprava…)</span>
       </div>
       <div className="karta overflow-x-auto">
         {radky.length === 0 ? <p className="text-sm text-slate-500">Žádní nájemníci neodpovídají filtru.</p> : (
           <table className="tabulka">
-            <thead><tr><th>Nájemník</th><th>Kontakt</th><th>Nemovitost</th><th>Smlouva</th><th className="text-right">Dluh</th><th className="text-right">Termíny</th></tr></thead>
+            <thead><tr><th>Nájemník</th><th>Kontakt</th><th>Nemovitost</th><th>Smlouva</th><th className="text-right">Dluh</th><th className="text-right" title="Nesplněné úkoly a termíny k této smlouvě nebo nemovitosti (revize, konec nájmu, opravy…)">Nevyřízené úkoly</th></tr></thead>
             <tbody>{radky.map((r) => (
               <tr key={r.smlouva_id + r.osoba_id}>
                 <td><Link href={`/osoby/${r.osoba_id}`} className="font-medium hover:underline">{r.najemnik}</Link>
@@ -78,7 +79,9 @@ export default async function Najemnici({ searchParams }: PageProps<"/najemnici"
                 <td className="whitespace-nowrap"><Link href={`/smlouvy/${r.smlouva_id}`} className="odkaz">VS {r.variabilni_symbol}</Link>
                   <div className="text-xs text-slate-500">{datum(r.datum_od)} – {r.datum_do ? datum(r.datum_do) : "neurčito"} · {r.aktivni ? <span className="plus">aktivní</span> : r.budouci ? <span className="text-blue-700">začíná {datum(r.datum_od)}</span> : "neaktivní"}</div></td>
                 <td className={`text-right font-medium ${Number(r.dluh) > 0 ? "minus" : "plus"}`}>{Number(r.dluh) > 0 ? korun(r.dluh) : "0 Kč"}</td>
-                <td className="text-right">{r.otevrene_terminy > 0 ? <span className="rounded bg-amber-50 px-1.5 text-amber-800">{r.otevrene_terminy}</span> : "–"}</td>
+                <td className="text-right">{r.otevrene_terminy > 0
+                  ? <Link href={`/terminy?nemovitost=${r.nemovitost_id}`} title="Otevřít úkoly k této nemovitosti" className="rounded bg-amber-50 px-1.5 text-amber-800 hover:bg-amber-100 hover:underline">{r.otevrene_terminy} {r.otevrene_terminy === 1 ? "úkol" : r.otevrene_terminy < 5 ? "úkoly" : "úkolů"} →</Link>
+                  : "–"}</td>
               </tr>))}
             </tbody>
           </table>)}

@@ -54,11 +54,14 @@ export default async function Prehled() {
 
   const koncici = (smlouvy.data ?? []).filter((s) => s.datum_do && s.datum_do >= dnes && s.datum_do <= zaDni(90));
   const prosle = (terminy.data ?? []).filter((t) => t.datum < dnes);
+  const odkazTerminu = (t: { zdroj: string; id: string; nemovitost_id: string | null }) =>
+    t.zdroj === "termin" ? `/terminy?uprav=${t.id}#u-${t.id}` : t.zdroj === "smlouva" ? `/smlouvy/${t.id}` : t.zdroj === "meridlo" ? `/meridla/${t.id}`
+      : t.nemovitost_id ? `/nemovitosti/${t.nemovitost_id}` : "/terminy";
 
   const upozorneni: Upozorneni[] = [];
   if (zadosti.count) upozorneni.push({ text: `${zadosti.count}× žádost o smazání ke schválení`, href: "/nastaveni/schvaleni", ton: "oranzova" });
   if (dluznici.length) upozorneni.push({ text: `${dluznici.length}× nezaplacené nájemné (${korun(dluhCelkem)})`, href: "/finance/dluznici", ton: "cervena" });
-  if (prosle.length) upozorneni.push({ text: `${prosle.length}× prošlý termín nebo revize`, href: "#terminy", ton: "oranzova" });
+  if (prosle.length) upozorneni.push({ text: `${prosle.length}× prošlý termín nebo revize`, href: prosle.length === 1 ? odkazTerminu(prosle[0]) : "/terminy", ton: "oranzova" });
   if (koncici.length) upozorneni.push({ text: `${koncici.length}× smlouva končí do 90 dní`, href: "/smlouvy", ton: "oranzova" });
   if (volne.length) upozorneni.push({ text: `${volne.length}× volná jednotka k pronájmu`, href: "#volne", ton: "modra" });
 
@@ -119,10 +122,12 @@ export default async function Prehled() {
           <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Největší dlužníci</h2><Link href="/finance/dluznici" className="text-sm odkaz">Vše</Link></div>
           {dluznici.length === 0 ? <p className="text-sm text-slate-500">Nikdo nic nedluží.</p> : (
             <ul className="space-y-3 text-sm">{dluznici.slice(0, 6).map((d) => (
-              <li key={d.smlouva_id} className="flex items-start justify-between gap-2">
-                <div><Link href={`/smlouvy/${d.smlouva_id}`} className="odkaz">{d.najemnik ?? "–"}</Link>
-                  <div className="text-xs text-slate-500">{d.nemovitost} · {d.dni} dní po splatnosti</div></div>
-                <span className="font-semibold whitespace-nowrap text-red-700"><Castka v={d.dluh} /></span>
+              <li key={d.smlouva_id}>
+                <Link href={`/smlouvy/${d.smlouva_id}#platby`} className="-mx-2 flex items-start justify-between gap-2 rounded-lg px-2 py-1 hover:bg-slate-50">
+                  <div><span className="odkaz">{d.najemnik ?? "–"}</span>
+                    <div className="text-xs text-slate-500">{d.nemovitost} · {d.dni} dní po splatnosti</div></div>
+                  <span className="font-semibold whitespace-nowrap text-red-700"><Castka v={d.dluh} /></span>
+                </Link>
               </li>))}</ul>
           )}
         </section>
@@ -131,9 +136,11 @@ export default async function Prehled() {
           <div className="mb-3 flex items-baseline justify-between"><h2 className="font-semibold">Úkoly a termíny</h2><Link href="/terminy" className="text-sm odkaz">Vše</Link></div>
           {(terminy.data ?? []).length === 0 ? <p className="text-sm text-slate-500">Žádné blížící se termíny.</p> : (
             <ul className="space-y-2 text-sm">{(terminy.data ?? []).map((t) => (
-              <li key={t.zdroj + t.id} className="flex justify-between gap-2">
-                <span className="flex items-center gap-2"><i className={`inline-block h-2 w-2 shrink-0 rounded-full ${PRIORITY[priority.get(t.id) ?? ""]?.tecka ?? "bg-blue-300"}`} />{t.nazev}</span>
-                <span className={`whitespace-nowrap ${t.datum < dnes ? "font-semibold text-red-700" : "text-slate-600"}`}>{datum(t.datum)}</span>
+              <li key={t.zdroj + t.id}>
+                <Link href={odkazTerminu(t)} className="-mx-2 flex justify-between gap-2 rounded-lg px-2 py-1 hover:bg-slate-50">
+                  <span className="flex items-center gap-2 hover:text-blue-700"><i className={`inline-block h-2 w-2 shrink-0 rounded-full ${PRIORITY[priority.get(t.id) ?? ""]?.tecka ?? "bg-blue-300"}`} />{t.nazev}</span>
+                  <span className={`whitespace-nowrap ${t.datum < dnes ? "font-semibold text-red-700" : "text-slate-600"}`}>{datum(t.datum)}</span>
+                </Link>
               </li>))}</ul>
           )}
         </section>

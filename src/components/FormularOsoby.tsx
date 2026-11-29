@@ -19,6 +19,7 @@ export function FormularOsoby({ akce, v, tlacitko = "Uložit", stitky = [] }: { 
       <div className="grid grid-cols-[2fr_1fr] gap-2">
         <label className="block"><span className="stitek">Název firmy</span><input name="nazev_firmy" defaultValue={h(v, "nazev_firmy")} className="pole" /></label>
         <label className="block"><span className="stitek">DIČ</span><input name="dic" defaultValue={h(v, "dic")} placeholder="CZ…" className="pole" /></label>
+        <label className="block"><span className="stitek">Číslo účtu</span><input name="cislo_uctu" defaultValue={h(v, "cislo_uctu")} placeholder="123456789/0800 nebo IBAN" pattern="(\d{1,6}-)?\d{2,10}/\d{4}|[A-Za-z]{2}\d{2}[A-Za-z0-9 ]{10,32}" title="Ve tvaru předčíslí-číslo/kód banky (např. 19-123456789/0800) nebo IBAN" className="pole font-mono" /></label>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <label className="block"><span className="stitek">Jméno</span><input name="jmeno" defaultValue={h(v, "jmeno")} className="pole" /></label>

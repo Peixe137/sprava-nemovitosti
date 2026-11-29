@@ -103,6 +103,7 @@ export default async function NovaSmlouva({ searchParams }: PageProps<"/smlouvy/
           <Pole name="ico" label="IČO (u firmy / podnikatele)" inputMode="numeric" />
           <div className="self-end"><AresTlacitko mapovani={{ nazev: "nazev_firmy", adresa: "adresa", ico: "ico", dic: "dic" }} /></div>
           <Pole name="dic" label="DIČ" placeholder="CZ…" />
+          <Pole name="cislo_uctu" label="Číslo účtu nájemníka" placeholder="123456789/0800" />
           <AdresaPole />
           <Pole name="email" label="E-mail" type="email" />
           <Pole name="telefon" label="Telefon" placeholder="+420…" />

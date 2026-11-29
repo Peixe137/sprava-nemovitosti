@@ -9,11 +9,15 @@ const n = (f: FormData, k: string) => { const v = t(f, k); return v == null ? nu
 
 const udaje = (f: FormData) => ({
   druh: t(f, "druh") ?? "vlastni_firma", nazev: t(f, "nazev"), zkratka: t(f, "zkratka")?.replace(/^@/, "").toUpperCase() ?? null,
-  pravni_forma: t(f, "pravni_forma") ?? "PO", ico: t(f, "ico"), dic: t(f, "dic"), adresa: t(f, "adresa"),
+  pravni_forma: t(f, "pravni_forma") ?? "PO", ico: t(f, "ico"), dic: t(f, "dic"), cislo_uctu: t(f, "cislo_uctu"), adresa: t(f, "adresa"),
   platce_dph: f.get("platce_dph") === "on", email: t(f, "email"), telefon: t(f, "telefon"), poznamka: t(f, "poznamka"),
 });
 
+const bezUctu = (f: FormData) => (t(f, "druh") ?? "vlastni_firma") === "vlastni_firma" && !t(f, "cislo_uctu");
+const CHYBI_UCET = encodeURIComponent("U vlastní firmy je číslo účtu povinné.");
+
 export async function pridatVlastnika(f: FormData) {
+  if (bezUctu(f)) redirect(`/vlastnici?chyba=${CHYBI_UCET}`);
   const supabase = await supabaseServer();
   const { error } = await supabase.from("vlastnik").insert(udaje(f));
   if (error) redirect(`/vlastnici?chyba=${encodeURIComponent(error.message)}`);
@@ -22,6 +26,7 @@ export async function pridatVlastnika(f: FormData) {
 }
 
 export async function upravitVlastnika(id: string, f: FormData) {
+  if (bezUctu(f)) redirect(`/vlastnici/${id}?chyba=${CHYBI_UCET}`);
   const supabase = await supabaseServer();
   const { error } = await supabase.from("vlastnik").update({
     ...udaje(f), odmena_typ: t(f, "odmena_typ"), odmena_hodnota: n(f, "odmena_hodnota"), dan_rezim: t(f, "dan_rezim"),

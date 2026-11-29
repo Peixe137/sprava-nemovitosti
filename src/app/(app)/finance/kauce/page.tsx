@@ -30,7 +30,7 @@ export default async function Kauce() {
     <>
       <Nadpis titulek="Kauce" podtitulek="Složené jistoty nájemníků – kolik držíme, co ještě nepřišlo a co se vrátilo" />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <div className="dlazdice-zelena"><div className="stitek">Složené kauce celkem</div><div className="text-2xl font-semibold plus"><Castka v={drzime} /></div><div className="text-xs text-slate-500">drží se u nás, k vrácení po skončení nájmu</div></div>
+        <div className="dlazdice-modra"><div className="stitek">Složené kauce celkem</div><div className="text-2xl font-semibold text-blue-800"><Castka v={drzime} /></div><div className="text-xs text-slate-500">cizí peníze – drží se u nás, k vrácení po skončení nájmu</div></div>
         <div className={cekame > 0 ? "dlazdice-oranzova" : "dlazdice-zelena"}><div className="stitek">Čeká na zaplacení</div><div className={`text-2xl font-semibold ${cekame > 0 ? "text-amber-700" : "plus"}`}><Castka v={cekame} /></div><div className="text-xs text-slate-500">kauce ze smluv, které ještě nepřišly</div></div>
         <div className="dlazdice-zelena"><div className="stitek">Vráceno</div><div className="text-2xl font-semibold"><Castka v={vraceno} /></div><div className="text-xs text-slate-500">po skončených nájmech</div></div>
       </div>

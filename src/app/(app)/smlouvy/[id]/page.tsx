@@ -186,7 +186,7 @@ export default async function DetailSmlouvy({ params, searchParams }: PageProps<
           </section>
         </div>
 
-        <section className="karta overflow-x-auto lg:col-span-2">
+        <section id="platby" className="karta overflow-x-auto lg:col-span-2 scroll-mt-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-semibold">Platby</h2>
             {dluh > 0 && <span className="rounded-full bg-red-50 px-3 py-1 text-sm font-medium text-red-700">Dluh <Castka v={dluh} /></span>}

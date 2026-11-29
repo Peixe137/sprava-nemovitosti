@@ -12,7 +12,7 @@ const SEKCE: Sekce[] = [
   { nadpis: "Úkoly", barva: "bg-red-500", polozky: [{ href: "/terminy", text: "Úkoly a termíny" }, { href: "/odecty", text: "Odečty měřidel" }] },
   { nadpis: "Finance", barva: "bg-emerald-500", polozky: [
     { href: "/finance", text: "Přehled" }, { href: "/finance/dluznici", text: "Dlužníci" },
-    { href: "/finance/platby", text: "Platby" }, { href: "/finance/naklady", text: "Náklady" }, { href: "/finance/kauce", text: "Kauce" }, { href: "/finance/vyuctovani", text: "Vyúčtování služeb" },
+    { href: "/finance/najemnici", text: "Nájemníci" }, { href: "/finance/platby", text: "Platby" }, { href: "/finance/naklady", text: "Náklady" }, { href: "/finance/kauce", text: "Kauce" }, { href: "/finance/vyuctovani", text: "Vyúčtování služeb" },
   ] },
   { nadpis: "Systém", barva: "bg-slate-400", polozky: [
     { href: "/nastaveni/uzivatele", text: "Uživatelé" }, { href: "/nastaveni/schvaleni", text: "Ke schválení" }, { href: "/nastaveni/log", text: "Log změn" }, { href: "/napoveda", text: "Nápověda" },
