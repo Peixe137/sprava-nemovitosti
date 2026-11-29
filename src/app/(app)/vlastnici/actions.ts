@@ -54,3 +54,37 @@ export async function smazatVlastnika(id: string, f: FormData) {
   revalidatePath("/vlastnici");
   redirect("/vlastnici");
 }
+
+/** Logo vlastníka (zobrazí se ve formuláři pro nájemníky). „Výchozí“ = použije se, když vlastník nemovitosti logo nemá. */
+export async function nahratLogo(id: string, f: FormData) {
+  const supabase = await supabaseServer();
+  const soubor = f.get("logo");
+  const vychozi = f.get("logo_vychozi") === "on";
+  const { data: v } = await supabase.from("vlastnik").select("organizace_id, logo_cesta").eq("id", id).single();
+  if (!v) redirect(`/vlastnici/${id}?chyba=${encodeURIComponent("Vlastník nenalezen.")}`);
+  let cesta = v!.logo_cesta as string | null;
+  if (soubor instanceof File && soubor.size > 0) {
+    if (soubor.size > 2 * 1024 * 1024) redirect(`/vlastnici/${id}?chyba=${encodeURIComponent("Logo může mít nejvýš 2 MB.")}`);
+    if (!["image/png", "image/jpeg", "image/svg+xml", "image/webp"].includes(soubor.type))
+      redirect(`/vlastnici/${id}?chyba=${encodeURIComponent("Logo nahrajte jako PNG, JPG, SVG nebo WebP.")}`);
+    const pripona = soubor.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+    const nova = `${v!.organizace_id}/${id}/logo-${Date.now()}.${pripona}`;
+    const { error } = await supabase.storage.from("loga").upload(nova, soubor, { contentType: soubor.type, upsert: true });
+    if (error) redirect(`/vlastnici/${id}?chyba=${encodeURIComponent("Nahrání loga se nepodařilo: " + error.message)}`);
+    if (cesta) await supabase.storage.from("loga").remove([cesta]);
+    cesta = nova;
+  }
+  if (vychozi) await supabase.from("vlastnik").update({ logo_vychozi: false }).neq("id", id).eq("logo_vychozi", true);
+  await supabase.from("vlastnik").update({ logo_cesta: cesta, logo_vychozi: vychozi }).eq("id", id);
+  revalidatePath(`/vlastnici/${id}`);
+  redirect(`/vlastnici/${id}#logo`);
+}
+
+export async function smazatLogo(id: string) {
+  const supabase = await supabaseServer();
+  const { data: v } = await supabase.from("vlastnik").select("logo_cesta").eq("id", id).single();
+  if (v?.logo_cesta) await supabase.storage.from("loga").remove([v.logo_cesta]);
+  await supabase.from("vlastnik").update({ logo_cesta: null, logo_vychozi: false }).eq("id", id);
+  revalidatePath(`/vlastnici/${id}`);
+  redirect(`/vlastnici/${id}#logo`);
+}

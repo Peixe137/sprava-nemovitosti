@@ -131,6 +131,7 @@ export default async function DetailNemovitosti({ params, searchParams }: PagePr
           {disk ? <a href={disk} target="_blank" rel="noopener" className="tlacitko-svetle">Otevřít složku na Disku ↗</a>
             : <Link href={`/nemovitosti/${x.id}/upravit`} className="tlacitko-svetle text-slate-500">+ odkaz na složku Disku</Link>}
           <Link href={`/nemovitosti/${x.id}/upravit`} className="tlacitko-svetle">Upravit</Link>
+          <Link href={`/najemnici/formulare?nemovitost=${x.id}`} className="tlacitko-svetle" title="Odkaz na formulář, kde nový nájemník vyplní své údaje">Odkaz pro nájemníka</Link>
           <Link href={`/smlouvy/nova?nemovitost=${x.id}`} className="tlacitko">+ Nájemní smlouva</Link>
         </div>} />
       <Chyba text={chyba} />

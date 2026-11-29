@@ -4,7 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { Chyba, Nadpis } from "@/components/Chyba";
 import { Odeslat } from "@/components/Odeslat";
 import { FormularVlastnika } from "@/components/FormularVlastnika";
-import { upravitVlastnika, smazatVlastnika } from "../actions";
+import { upravitVlastnika, smazatVlastnika, nahratLogo, smazatLogo } from "../actions";
 
 export default async function UpravitVlastnika({ params, searchParams }: PageProps<"/vlastnici/[id]">) {
   const { id } = await params;
@@ -24,6 +24,21 @@ export default async function UpravitVlastnika({ params, searchParams }: PagePro
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2"><FormularVlastnika akce={upravitVlastnika.bind(null, id)} v={v} /></div>
         <div className="space-y-6">
+          <section id="logo" className="karta text-sm">
+            <h2 className="mb-2 font-semibold">Logo</h2>
+            {v.logo_cesta
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/loga/${v.logo_cesta}`} alt="Logo" className="mb-3 h-14 max-w-full rounded border border-slate-100 bg-white object-contain p-1" />
+              : <p className="mb-2 text-slate-500">Bez loga.</p>}
+            <form action={nahratLogo.bind(null, id)} className="space-y-2">
+              <input type="file" name="logo" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="block w-full text-xs" />
+              <label className="flex items-start gap-2 text-xs"><input type="checkbox" name="logo_vychozi" defaultChecked={v.logo_vychozi} className="mt-0.5" />
+                Výchozí logo – použije se ve formuláři pro nájemníky, když vlastník nemovitosti vlastní logo nemá</label>
+              <Odeslat svetle>{v.logo_cesta ? "Uložit / vyměnit logo" : "Nahrát logo"}</Odeslat>
+            </form>
+            {v.logo_cesta && <form action={smazatLogo.bind(null, id)} className="mt-2"><button className="text-xs text-slate-400 hover:text-red-700">odstranit logo</button></form>}
+            <p className="mt-2 text-xs text-slate-500">PNG, JPG, SVG nebo WebP do 2 MB, ideálně na šířku a s průhledným pozadím.</p>
+          </section>
           <section className="karta text-sm">
             <h2 className="mb-2 font-semibold">Nemovitosti ({nemovitosti.length})</h2>
             {nemovitosti.length === 0 ? <p className="text-slate-500">Žádné.</p> : (

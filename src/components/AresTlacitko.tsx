@@ -1,10 +1,11 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
 import { aresPodleIco } from "@/app/actions/ares";
+import { aresFormular } from "@/app/f/actions";
 
 // Tlačítko vedle pole IČO: načte údaje z ARES a vyplní pole stejného formuláře.
 // mapovani: { klíč z ARES: name pole ve formuláři }
-export function AresTlacitko({ icoPole = "ico", mapovani }: { icoPole?: string; mapovani: Record<string, string> }) {
+export function AresTlacitko({ icoPole = "ico", mapovani, token }: { icoPole?: string; mapovani: Record<string, string>; token?: string }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [zprava, setZprava] = useState<{ text: string; chyba?: boolean } | null>(null);
   const [nacita, start] = useTransition();
@@ -15,7 +16,7 @@ export function AresTlacitko({ icoPole = "ico", mapovani }: { icoPole?: string; 
     const ico = (form.elements.namedItem(icoPole) as HTMLInputElement | null)?.value ?? "";
     if (!ico.trim()) { setZprava({ text: "Nejdřív vyplňte IČO.", chyba: true }); return; }
     start(async () => {
-      const r = await aresPodleIco(ico);
+      const r = token ? await aresFormular(token, ico) : await aresPodleIco(ico);
       if (!r.ok) { setZprava({ text: r.chyba, chyba: true }); return; }
       for (const [klic, pole] of Object.entries(mapovani)) {
         const el = form.elements.namedItem(pole) as HTMLInputElement | HTMLSelectElement | null;

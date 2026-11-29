@@ -15,8 +15,10 @@ import { nactiCiselnik } from "@/lib/ciselnik";
 import { AdresaPole } from "@/components/AdresaPole";
 
 export default async function NovaSmlouva({ searchParams }: PageProps<"/smlouvy/nova">) {
-  const { chyba, nemovitost } = await searchParams;
+  const { chyba, nemovitost, osoba, spolu } = await searchParams;
   const nemId = String(nemovitost ?? "");
+  const osobaId = typeof osoba === "string" ? osoba : "";
+  const spoluIds = typeof spolu === "string" ? spolu.split(",").filter(Boolean) : [];
   const supabase = await supabaseServer();
   const [nem, vl, osoby, druhy, obsazeno] = await Promise.all([
     moznostiNemovitosti(supabase),
@@ -95,7 +97,9 @@ export default async function NovaSmlouva({ searchParams }: PageProps<"/smlouvy/
         <fieldset className="grid gap-3 sm:grid-cols-3">
           <legend className="mb-2 text-sm font-semibold">Nájemník</legend>
           <label className="block sm:col-span-3"><span className="stitek">Vybrat z Adresáře</span>
-            <HledatNemovitost name="osoba_id" moznosti={adresar} prazdna="– nový nájemník: vyplňte údaje níže –" placeholder="Hledat podle jména, firmy, IČO, telefonu…" />
+            <HledatNemovitost name="osoba_id" moznosti={adresar} vychozi={osobaId} prazdna="– nový nájemník: vyplňte údaje níže –" placeholder="Hledat podle jména, firmy, IČO, telefonu…" />
+            {spoluIds.map((x) => <input key={x} type="hidden" name="spolunajemnik_id" value={x} />)}
+            {spoluIds.length > 0 && <span className="mt-1 block text-xs text-emerald-700">Spolunájemníci z formuláře ({spoluIds.length}) se ke smlouvě připojí automaticky.</span>}
             <span className="mt-1 block text-xs text-slate-500">Když nájemníka vyberete, pole níže se nevyplňují. Nový nájemník se po uložení sám zapíše do Adresáře.</span></label>
           <Pole name="jmeno" label="Jméno" />
           <Pole name="prijmeni" label="Příjmení" />

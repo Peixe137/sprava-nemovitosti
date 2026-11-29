@@ -65,7 +65,10 @@ async function ulozitNovouSmlouvu(f: FormData) {
     chyba("Smlouvu se nepodařilo uložit: " + e2.message);
   }
 
-  await supabase.from("najemni_smlouva_osoba").insert({ smlouva_id: s!.id, osoba_id: osobaId!, role: "najemce" });
+  await supabase.from("najemni_smlouva_osoba").insert([
+    { smlouva_id: s!.id, osoba_id: osobaId!, role: "najemce" },
+    ...f.getAll("spolunajemnik_id").map(String).filter((x) => x && x !== osobaId).map((x) => ({ smlouva_id: s!.id, osoba_id: x, role: "spolunajemce" })),
+  ]);
 
   const od = datumOd.slice(0, 8) + "01";
   const polozky = polozkyForm.map((p) => ({ ...p, smlouva_id: s!.id, platnost_od: od }));

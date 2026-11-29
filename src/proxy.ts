@@ -24,7 +24,7 @@ export async function proxy(request: NextRequest) {
   const prihlasen = !!data?.claims;
   const cesta = request.nextUrl.pathname;
   const naPrihlaseni = cesta.startsWith("/prihlaseni");
-  const verejne = naPrihlaseni || cesta.startsWith("/heslo") || cesta.startsWith("/auth/");
+  const verejne = naPrihlaseni || cesta.startsWith("/heslo") || cesta.startsWith("/auth/") || cesta.startsWith("/f/");
 
   if (!prihlasen && !verejne) {
     return NextResponse.redirect(new URL("/prihlaseni", request.url));
